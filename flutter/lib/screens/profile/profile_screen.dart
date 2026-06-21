@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/mode_provider.dart';
+import '../../widgets/effects/liquid_glass.dart';
 import '../family/family_list_screen.dart';
+import '../voice/voice_interaction_screen.dart';
+import '../help/emergency_help_screen.dart';
 
 /// 个人中心页面
 class ProfileScreen extends StatelessWidget {
@@ -21,12 +24,22 @@ class ProfileScreen extends StatelessWidget {
           style: TextStyle(fontSize: isElderMode ? 24 : 18),
         ),
       ),
-      body: ListView(
-        padding: EdgeInsets.all(isElderMode ? 20 : 16),
-        children: [
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(isElderMode ? 24 : 20),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFE8F5E9),
+              Color(0xFFFFFFFF),
+            ],
+          ),
+        ),
+        child: ListView(
+          padding: EdgeInsets.all(isElderMode ? 20 : 16),
+          children: [
+            LiquidGlassCard(
+              isElderMode: isElderMode,
               child: Row(
                 children: [
                   CircleAvatar(
@@ -69,7 +82,7 @@ class ProfileScreen extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: Theme.of(context).colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(isElderMode ? 8 : 4),
                           ),
                           child: Text(
                             isElderMode ? '长辈模式' : '标准模式',
@@ -89,82 +102,124 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-          SizedBox(height: isElderMode ? 24 : 16),
+            SizedBox(height: isElderMode ? 24 : 16),
 
-          _buildSection(
-            context,
-            '我的家人',
-            [
-              _MenuItem(
-                icon: Icons.family_restroom,
-                title: '家人管理',
-                subtitle: '绑定亲友账号，共享康复进度',
-                onTap: () => _navigateToFamilyList(context),
+            // 快捷功能入口
+            LiquidGlassCard(
+              isElderMode: isElderMode,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '快捷功能',
+                    style: TextStyle(
+                      fontSize: isElderMode ? 18 : 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: isElderMode ? 16 : 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _QuickFunctionButton(
+                          icon: Icons.mic,
+                          label: '语音助手',
+                          color: Colors.blue,
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceInteractionScreen())),
+                          isElderMode: isElderMode,
+                        ),
+                      ),
+                      SizedBox(width: isElderMode ? 16 : 12),
+                      Expanded(
+                        child: _QuickFunctionButton(
+                          icon: Icons.call,
+                          label: '一键求助',
+                          color: Colors.red,
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EmergencyHelpScreen())),
+                          isElderMode: isElderMode,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-            isElderMode,
-          ),
-          SizedBox(height: isElderMode ? 24 : 16),
-
-          _buildSection(
-            context,
-            '通用设置',
-            [
-              _MenuItem(
-                icon: Icons.accessibility_new,
-                title: '切换模式',
-                subtitle: isElderMode ? '当前: 长辈模式' : '当前: 标准模式',
-                onTap: () => _showModeSwitchDialog(context, isElderMode),
-              ),
-              _MenuItem(
-                icon: Icons.notifications_outlined,
-                title: '消息提醒',
-                subtitle: '用药提醒、任务提醒',
-                onTap: () => _showNotificationSettings(context, isElderMode),
-              ),
-              _MenuItem(
-                icon: Icons.backup_outlined,
-                title: '数据备份',
-                subtitle: '上次备份: 2024-01-01',
-                onTap: () => _showBackupDialog(context, isElderMode),
-              ),
-            ],
-            isElderMode,
-          ),
-          SizedBox(height: isElderMode ? 24 : 16),
-
-          _buildSection(
-            context,
-            '其他',
-            [
-              _MenuItem(
-                icon: Icons.help_outline,
-                title: '帮助与反馈',
-                onTap: () => _showHelpDialog(context, isElderMode),
-              ),
-              _MenuItem(
-                icon: Icons.info_outline,
-                title: '关于我们',
-                onTap: () => _showAboutDialog(context),
-              ),
-            ],
-            isElderMode,
-          ),
-          SizedBox(height: isElderMode ? 32 : 24),
-
-          ElevatedButton(
-            onPressed: () => _logout(context, isElderMode),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red[50],
-              foregroundColor: Colors.red,
-              minimumSize: Size(double.infinity, isElderMode ? 64 : 48),
-              textStyle: TextStyle(fontSize: isElderMode ? 20 : 16),
             ),
-            child: const Text('退出登录'),
-          ),
-          SizedBox(height: isElderMode ? 40 : 32),
-        ],
+            SizedBox(height: isElderMode ? 24 : 16),
+
+            _buildSection(
+              context,
+              '我的家人',
+              [
+                _MenuItem(
+                  icon: Icons.family_restroom,
+                  title: '家人管理',
+                  subtitle: '绑定亲友账号，共享康复进度',
+                  onTap: () => _navigateToFamilyList(context),
+                ),
+              ],
+              isElderMode,
+            ),
+            SizedBox(height: isElderMode ? 24 : 16),
+
+            _buildSection(
+              context,
+              '通用设置',
+              [
+                _MenuItem(
+                  icon: Icons.accessibility_new,
+                  title: '切换模式',
+                  subtitle: isElderMode ? '当前: 长辈模式' : '当前: 标准模式',
+                  onTap: () => _showModeSwitchDialog(context, isElderMode),
+                ),
+                _MenuItem(
+                  icon: Icons.notifications_outlined,
+                  title: '消息提醒',
+                  subtitle: '用药提醒、任务提醒',
+                  onTap: () => _showNotificationSettings(context, isElderMode),
+                ),
+                _MenuItem(
+                  icon: Icons.backup_outlined,
+                  title: '数据备份',
+                  subtitle: '上次备份: 2024-01-01',
+                  onTap: () => _showBackupDialog(context, isElderMode),
+                ),
+              ],
+              isElderMode,
+            ),
+            SizedBox(height: isElderMode ? 24 : 16),
+
+            _buildSection(
+              context,
+              '其他',
+              [
+                _MenuItem(
+                  icon: Icons.help_outline,
+                  title: '帮助与反馈',
+                  onTap: () => _showHelpDialog(context, isElderMode),
+                ),
+                _MenuItem(
+                  icon: Icons.info_outline,
+                  title: '关于我们',
+                  onTap: () => _showAboutDialog(context),
+                ),
+              ],
+              isElderMode,
+            ),
+            SizedBox(height: isElderMode ? 32 : 24),
+
+            ElevatedButton(
+              onPressed: () => _logout(context, isElderMode),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red[50],
+                foregroundColor: Colors.red,
+                minimumSize: Size(double.infinity, isElderMode ? 64 : 48),
+                textStyle: TextStyle(fontSize: isElderMode ? 20 : 16),
+              ),
+              child: const Text('退出登录'),
+            ),
+            SizedBox(height: isElderMode ? 40 : 32),
+          ],
+        ),
       ),
     );
   }
@@ -218,42 +273,102 @@ class ProfileScreen extends StatelessWidget {
     if (name.isEmpty) return '用';
     return name.substring(0, 1);
   }
+}
 
-  void _navigateToFamilyList(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const FamilyListScreen()),
+/// 快捷功能按钮组件
+class _QuickFunctionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final bool isElderMode;
+
+  const _QuickFunctionButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    required this.isElderMode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.all(isElderMode ? 20 : 16),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(isElderMode ? 20 : 16),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: isElderMode ? 40 : 32, color: color),
+            SizedBox(height: isElderMode ? 8 : 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: isElderMode ? 18 : 14,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
+}
 
-  void _showEditProfileDialog(BuildContext context, bool isElderMode) {
-    final userProvider = context.read<UserProvider>();
-    final controller = TextEditingController(text: userProvider.user?.nickname);
+class _MenuItem {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('编辑资料', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
-        content: TextField(
-          controller: controller,
-          style: TextStyle(fontSize: isElderMode ? 18 : 16),
-          decoration: InputDecoration(
-            labelText: '昵称',
-            labelStyle: TextStyle(fontSize: isElderMode ? 18 : 16),
-          ),
+  const _MenuItem({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.onTap,
+  });
+}
+
+void _navigateToFamilyList(BuildContext context) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const FamilyListScreen()),
+  );
+}
+
+void _showEditProfileDialog(BuildContext context, bool isElderMode) {
+  final userProvider = context.read<UserProvider>();
+  final controller = TextEditingController(text: userProvider.user?.nickname);
+
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('编辑资料', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
+      content: TextField(
+        controller: controller,
+        style: TextStyle(fontSize: isElderMode ? 18 : 16),
+        decoration: InputDecoration(
+          labelText: '昵称',
+          labelStyle: TextStyle(fontSize: isElderMode ? 18 : 16),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('取消', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final nickname = controller.text.trim();
-              if (nickname.isNotEmpty) {
-                await userProvider.updateProfile(nickname: nickname);
-                if (context.mounted) Navigator.pop(context);
-              }
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('取消', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            final nickname = controller.text.trim();
+            if (nickname.isNotEmpty) {
+              await userProvider.updateProfile(nickname: nickname);
+              if (context.mounted) Navigator.pop(context);
+            }
             },
             child: Text('保存', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
           ),
@@ -475,18 +590,3 @@ class ProfileScreen extends StatelessWidget {
       await context.read<UserProvider>().logout();
     }
   }
-}
-
-class _MenuItem {
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final VoidCallback onTap;
-
-  _MenuItem({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    required this.onTap,
-  });
-}

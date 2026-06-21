@@ -1,9 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../providers/mode_provider.dart';
 import '../../providers/medication_provider.dart';
 import '../../models/medication.dart';
 
-/// 添加/编辑药品页面
+/// 常用药物列表
+const List<Map<String, dynamic>> commonMedications = [
+  {'name': '阿司匹林', 'dosage': '100mg', 'usage': '口服'},
+  {'name': '布洛芬', 'dosage': '200mg', 'usage': '口服'},
+  {'name': '头孢', 'dosage': '250mg', 'usage': '口服'},
+  {'name': '维生素C', 'dosage': '100mg', 'usage': '口服'},
+  {'name': '钙片', 'dosage': '500mg', 'usage': '口服'},
+  {'name': '眼药水', 'dosage': '5ml', 'usage': '滴眼'},
+  {'name': '创可贴', 'dosage': '1片', 'usage': '外用'},
+];
+
+/// 常用剂量快捷选择
+const List<String> commonDosages = ['25mg', '50mg', '100mg', '200mg', '500mg', '1片', '5ml'];
+
+/// 常用频率快捷选择
+const List<String> commonFrequencies = ['每日一次', '每日两次', '每日三次', '早晚各一次', '必要时'];
+
+/// 快速添加药物页面
 class AddMedicationScreen extends StatefulWidget {
   final Medication? medication;
 
@@ -20,7 +38,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   final _frequencyController = TextEditingController();
 
   MedicationUsageType _usageType = MedicationUsageType.oral;
-  List<TimeOfDay> _reminderTimes = [];
+  List<TimeOfDay> _reminderTimes = [const TimeOfDay(hour: 8, minute: 0)];
   DateTime _startDate = DateTime.now();
   DateTime _endDate = DateTime.now().add(const Duration(days: 30));
 
@@ -36,7 +54,6 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       _usageType = widget.medication!.usageType;
       _startDate = widget.medication!.startDate;
       _endDate = widget.medication!.endDate;
-      // 解析reminderTimes
       for (final t in widget.medication!.reminderTimes) {
         final parts = t.split(':');
         if (parts.length == 2) {
@@ -59,21 +76,53 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isElderMode = context.watch<ModeProvider>().isElderMode;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEditing ? '编辑药品' : '添加药品'),
+        title: Text(isEditing ? '编辑药品' : '添加药品', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(isElderMode ? 24 : 16),
           children: [
+            // 常用药物快捷选择
+            if (!isEditing) ...[
+              _buildSectionTitle('快速选择（可选）', isElderMode),
+              SizedBox(height: isElderMode ? 12 : 8),
+              SizedBox(
+                height: isElderMode ? 48 : 40,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: commonMedications.length,
+                  itemBuilder: (context, index) {
+                    final med = commonMedications[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ActionChip(
+                        label: Text(med['name'], style: TextStyle(fontSize: isElderMode ? 16 : 14)),
+                        onPressed: () => _selectCommonMedication(med),
+                        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              SizedBox(height: isElderMode ? 24 : 16),
+            ],
+
             // 药品名称
+            _buildSectionTitle('药品名称 *', isElderMode),
             TextFormField(
               controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: '药品名称',
-                hintText: '如：阿司匹林',
+              style: TextStyle(fontSize: isElderMode ? 20 : 16),
+              decoration: InputDecoration(
+                hintText: '请输入药品名称',
+                hintStyle: TextStyle(fontSize: isElderMode ? 18 : 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
+                ),
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
@@ -82,68 +131,122 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
                 return null;
               },
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: isElderMode ? 24 : 16),
 
             // 剂量
+            _buildSectionTitle('剂量', isElderMode),
             TextFormField(
               controller: _dosageController,
-              decoration: const InputDecoration(
-                labelText: '剂量',
+              style: TextStyle(fontSize: isElderMode ? 20 : 16),
+              decoration: InputDecoration(
                 hintText: '如：100mg',
+                hintStyle: TextStyle(fontSize: isElderMode ? 18 : 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
+                ),
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: isElderMode ? 12 : 8),
+            // 常用剂量快捷选择
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: commonDosages.map((dosage) {
+                return ChoiceChip(
+                  label: Text(dosage, style: TextStyle(fontSize: isElderMode ? 16 : 14)),
+                  selected: _dosageController.text == dosage,
+                  onSelected: (selected) {
+                    setState(() {
+                      _dosageController.text = selected ? dosage : '';
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            SizedBox(height: isElderMode ? 24 : 16),
 
             // 使用方式
-            DropdownButtonFormField<MedicationUsageType>(
-              initialValue: _usageType,
-              decoration: const InputDecoration(
-                labelText: '使用方式',
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: MedicationUsageType.oral,
-                  child: Text('口服'),
-                ),
-                DropdownMenuItem(
-                  value: MedicationUsageType.earDrops,
-                  child: Text('滴耳'),
-                ),
-                DropdownMenuItem(
-                  value: MedicationUsageType.topical,
-                  child: Text('外用'),
-                ),
+            _buildSectionTitle('使用方式', isElderMode),
+            SegmentedButton<MedicationUsageType>(
+              segments: const [
+                ButtonSegment(value: MedicationUsageType.oral, label: Text('口服')),
+                ButtonSegment(value: MedicationUsageType.earDrops, label: Text('滴耳')),
+                ButtonSegment(value: MedicationUsageType.topical, label: Text('外用')),
               ],
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => _usageType = value);
-                }
+              selected: {_usageType},
+              onSelectionChanged: (Set<MedicationUsageType> selection) {
+                setState(() => _usageType = selection.first);
               },
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: isElderMode ? 24 : 16),
 
             // 服用频率
+            _buildSectionTitle('服用频率', isElderMode),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: commonFrequencies.map((freq) {
+                return ChoiceChip(
+                  label: Text(freq, style: TextStyle(fontSize: isElderMode ? 16 : 14)),
+                  selected: _frequencyController.text == freq,
+                  onSelected: (selected) {
+                    setState(() {
+                      _frequencyController.text = selected ? freq : '';
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            SizedBox(height: isElderMode ? 12 : 8),
             TextFormField(
               controller: _frequencyController,
-              decoration: const InputDecoration(
-                labelText: '服用频率',
-                hintText: '如：每日一次',
+              style: TextStyle(fontSize: isElderMode ? 20 : 16),
+              decoration: InputDecoration(
+                hintText: '自定义频率...',
+                hintStyle: TextStyle(fontSize: isElderMode ? 18 : 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
+                ),
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: isElderMode ? 24 : 16),
 
             // 提醒时间
-            _buildReminderTimes(),
-            const SizedBox(height: 16),
-
-            // 日期范围
-            _buildDateRange(),
-            const SizedBox(height: 32),
+            _buildSectionTitle('提醒时间', isElderMode),
+            SizedBox(height: isElderMode ? 12 : 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ..._reminderTimes.asMap().entries.map((entry) {
+                  return Chip(
+                    label: Text(
+                      entry.value.format(context),
+                      style: TextStyle(fontSize: isElderMode ? 16 : 14),
+                    ),
+                    onDeleted: _reminderTimes.length > 1
+                        ? () {
+                            setState(() => _reminderTimes.removeAt(entry.key));
+                          }
+                        : null,
+                  );
+                }),
+                ActionChip(
+                  avatar: Icon(Icons.add, size: isElderMode ? 24 : 20),
+                  label: Text('添加时间', style: TextStyle(fontSize: isElderMode ? 16 : 14)),
+                  onPressed: _addReminderTime,
+                ),
+              ],
+            ),
+            SizedBox(height: isElderMode ? 32 : 24),
 
             // 保存按钮
             ElevatedButton(
               onPressed: _save,
-              child: Text(isEditing ? '保存' : '添加'),
+              style: ElevatedButton.styleFrom(
+                minimumSize: Size(double.infinity, isElderMode ? 56 : 48),
+              ),
+              child: Text(isEditing ? '保存' : '添加', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
             ),
           ],
         ),
@@ -151,51 +254,33 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
     );
   }
 
-  Widget _buildReminderTimes() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              '提醒时间',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-            ),
-            TextButton.icon(
-              onPressed: _addReminderTime,
-              icon: const Icon(Icons.add),
-              label: const Text('添加'),
-            ),
-          ],
-        ),
-        if (_reminderTimes.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              '暂无提醒时间',
-              style: TextStyle(color: Colors.grey),
-            ),
-          )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _reminderTimes.asMap().entries.map((entry) {
-              final index = entry.key;
-              final time = entry.value;
-              return Chip(
-                label: Text(time.format(context)),
-                onDeleted: () {
-                  setState(() {
-                    _reminderTimes.removeAt(index);
-                  });
-                },
-              );
-            }).toList(),
-          ),
-      ],
+  Widget _buildSectionTitle(String title, bool isElderMode) {
+    return Text(
+      title,
+      style: TextStyle(
+        fontSize: isElderMode ? 18 : 16,
+        fontWeight: FontWeight.w600,
+      ),
     );
+  }
+
+  void _selectCommonMedication(Map<String, dynamic> med) {
+    setState(() {
+      _nameController.text = med['name'];
+      _dosageController.text = med['dosage'];
+      _usageType = _getUsageType(med['usage']);
+    });
+  }
+
+  MedicationUsageType _getUsageType(String usage) {
+    switch (usage) {
+      case '滴耳':
+        return MedicationUsageType.earDrops;
+      case '外用':
+        return MedicationUsageType.topical;
+      default:
+        return MedicationUsageType.oral;
+    }
   }
 
   Future<void> _addReminderTime() async {
@@ -208,58 +293,6 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         _reminderTimes.add(time);
       });
     }
-  }
-
-  Widget _buildDateRange() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '服药周期',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => _selectDate(true),
-                child: Text('开始: ${_formatDate(_startDate)}'),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => _selectDate(false),
-                child: Text('结束: ${_formatDate(_endDate)}'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Future<void> _selectDate(bool isStart) async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: isStart ? _startDate : _endDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
-    );
-    if (date != null) {
-      setState(() {
-        if (isStart) {
-          _startDate = date;
-        } else {
-          _endDate = date;
-        }
-      });
-    }
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 
   Future<void> _save() async {
@@ -296,6 +329,9 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
 
     if (success && mounted) {
       Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isEditing ? '药品已更新' : '药品已添加')),
+      );
     }
   }
 }

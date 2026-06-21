@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/medical_provider.dart';
+import '../../providers/mode_provider.dart';
 import 'medical_detail_screen.dart';
 
 /// 医嘱列表页面
@@ -25,11 +26,12 @@ class _MedicalListScreenState extends State<MedicalListScreen> {
   @override
   Widget build(BuildContext context) {
     final medicalProvider = context.watch<MedicalProvider>();
+    final isElderMode = context.watch<ModeProvider>().isElderMode;
     final records = medicalProvider.records;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('医嘱记录'),
+        title: Text('医嘱记录', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
       ),
       body: records.isEmpty
           ? Center(
@@ -38,22 +40,22 @@ class _MedicalListScreenState extends State<MedicalListScreen> {
                 children: [
                   Icon(
                     Icons.description_outlined,
-                    size: 80,
+                    size: isElderMode ? 100 : 80,
                     color: Colors.grey[300],
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: isElderMode ? 24 : 16),
                   Text(
                     '暂无医嘱记录',
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: isElderMode ? 22 : 18,
                       color: Colors.grey[500],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: isElderMode ? 12 : 8),
                   Text(
                     '点击底部按钮上传医嘱',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: isElderMode ? 16 : 14,
                       color: Colors.grey[400],
                     ),
                   ),
@@ -63,7 +65,7 @@ class _MedicalListScreenState extends State<MedicalListScreen> {
           : RefreshIndicator(
               onRefresh: _loadData,
               child: ListView.builder(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(isElderMode ? 20 : 16),
                 itemCount: records.length,
                 itemBuilder: (context, index) {
                   final record = records[index];
@@ -77,6 +79,7 @@ class _MedicalListScreenState extends State<MedicalListScreen> {
                       ),
                     ),
                     onDelete: () => _deleteRecord(record.id),
+                    isElderMode: isElderMode,
                   );
                 },
               ),
@@ -113,38 +116,41 @@ class _MedicalRecordItem extends StatelessWidget {
   final dynamic record;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final bool isElderMode;
 
   const _MedicalRecordItem({
     required this.record,
     required this.onTap,
     required this.onDelete,
+    required this.isElderMode,
   });
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: EdgeInsets.only(bottom: isElderMode ? 16 : 12),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(isElderMode ? 20 : 12),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(isElderMode ? 20 : 16),
           child: Row(
             children: [
               // 类型图标
               Container(
-                width: 48,
-                height: 48,
+                width: isElderMode ? 64 : 48,
+                height: isElderMode ? 64 : 48,
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
                 ),
                 child: Icon(
                   _getTypeIcon(record.recordTypeName),
                   color: Theme.of(context).colorScheme.primary,
+                  size: isElderMode ? 32 : 24,
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: isElderMode ? 16 : 12),
 
               // 内容
               Expanded(
@@ -153,46 +159,46 @@ class _MedicalRecordItem extends StatelessWidget {
                   children: [
                     Text(
                       record.recordTypeName,
-                      style: const TextStyle(
-                        fontSize: 16,
+                      style: TextStyle(
+                        fontSize: isElderMode ? 20 : 16,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: isElderMode ? 6 : 4),
                     Text(
                       _formatDate(record.createdAt),
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: isElderMode ? 16 : 14,
                         color: Colors.grey[600],
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: isElderMode ? 8 : 4),
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isElderMode ? 12 : 8,
+                            vertical: isElderMode ? 6 : 2,
                           ),
                           decoration: BoxDecoration(
                             color: _getStatusColor(record.status)
                                 .withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(isElderMode ? 8 : 4),
                           ),
                           child: Text(
                             _getStatusText(record.status),
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: isElderMode ? 14 : 12,
                               color: _getStatusColor(record.status),
                             ),
                           ),
                         ),
                         if (record.rehabCycle > 0) ...[
-                          const SizedBox(width: 8),
+                          SizedBox(width: isElderMode ? 12 : 8),
                           Text(
                             '康复周期: ${record.rehabCycle}天',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: isElderMode ? 14 : 12,
                               color: Colors.grey[600],
                             ),
                           ),
@@ -205,7 +211,7 @@ class _MedicalRecordItem extends StatelessWidget {
 
               // 删除按钮
               IconButton(
-                icon: const Icon(Icons.delete_outline),
+                icon: Icon(Icons.delete_outline, size: isElderMode ? 28 : 24),
                 color: Colors.grey[400],
                 onPressed: onDelete,
               ),

@@ -5,6 +5,10 @@ import 'providers/user_provider.dart';
 import 'providers/mode_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home/home_screen.dart';
+import 'screens/record/record_screen.dart';
+import 'screens/voice/voice_interaction_screen.dart';
+import 'screens/help/emergency_help_screen.dart';
+import 'screens/profile/patient_archive_screen.dart';
 
 /// 康复陪伴助手应用
 class RehabilitationApp extends StatefulWidget {
@@ -53,6 +57,12 @@ class _RehabilitationAppState extends State<RehabilitationApp> {
               ? AppTheme.elderTheme
               : AppTheme.standardTheme,
           home: _buildHome(userProvider),
+          routes: {
+            '/record': (context) => const RecordScreen(),
+            '/voice': (context) => const VoiceInteractionScreen(),
+            '/help': (context) => const EmergencyHelpScreen(),
+            '/archive': (context) => const PatientArchiveScreen(),
+          },
         );
       },
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/medication_provider.dart';
+import '../../providers/mode_provider.dart';
 import '../../models/medication.dart';
 import 'add_medication_screen.dart';
 
@@ -26,11 +27,12 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
   @override
   Widget build(BuildContext context) {
     final medicationProvider = context.watch<MedicationProvider>();
+    final isElderMode = context.watch<ModeProvider>().isElderMode;
     final medications = medicationProvider.medications;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('用药管理'),
+        title: Text('用药管理', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
       ),
       body: medications.isEmpty
           ? Center(
@@ -39,22 +41,25 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                 children: [
                   Icon(
                     Icons.medication_outlined,
-                    size: 80,
+                    size: isElderMode ? 100 : 80,
                     color: Colors.grey[300],
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: isElderMode ? 24 : 16),
                   Text(
                     '暂无药品',
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: isElderMode ? 22 : 18,
                       color: Colors.grey[500],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  SizedBox(height: isElderMode ? 32 : 24),
                   ElevatedButton.icon(
                     onPressed: () => _addMedication(context),
-                    icon: const Icon(Icons.add),
-                    label: const Text('添加药品'),
+                    icon: Icon(isElderMode ? Icons.add_circle : Icons.add, size: isElderMode ? 28 : 24),
+                    label: Text('添加药品', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: Size(double.infinity, isElderMode ? 64 : 48),
+                    ),
                   ),
                 ],
               ),
@@ -62,7 +67,7 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
           : RefreshIndicator(
               onRefresh: _loadData,
               child: ListView.builder(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(isElderMode ? 20 : 16),
                 itemCount: medications.length,
                 itemBuilder: (context, index) {
                   final med = medications[index];
@@ -71,13 +76,14 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
                     onTake: () => medicationProvider.takeMedication(med.id),
                     onDelete: () => _deleteMedication(med.id),
                     onEdit: () => _editMedication(context, med),
+                    isElderMode: isElderMode,
                   );
                 },
               ),
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _addMedication(context),
-        child: const Icon(Icons.add),
+        child: Icon(Icons.add, size: isElderMode ? 32 : 24),
       ),
     );
   }
@@ -128,20 +134,22 @@ class _MedicationListItem extends StatelessWidget {
   final VoidCallback onTake;
   final VoidCallback onDelete;
   final VoidCallback onEdit;
+  final bool isElderMode;
 
   const _MedicationListItem({
     required this.medication,
     required this.onTake,
     required this.onDelete,
     required this.onEdit,
+    required this.isElderMode,
   });
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: EdgeInsets.only(bottom: isElderMode ? 16 : 12),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(isElderMode ? 20 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -150,36 +158,37 @@ class _MedicationListItem extends StatelessWidget {
                 Icon(
                   _getMedicationIcon(medication.usageType),
                   color: Theme.of(context).colorScheme.primary,
+                  size: isElderMode ? 32 : 24,
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: isElderMode ? 12 : 8),
                 Expanded(
                   child: Text(
                     medication.name,
-                    style: const TextStyle(
-                      fontSize: 18,
+                    style: TextStyle(
+                      fontSize: isElderMode ? 22 : 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
                 PopupMenuButton(
                   itemBuilder: (context) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'edit',
                       child: Row(
                         children: [
-                          Icon(Icons.edit),
-                          SizedBox(width: 8),
-                          Text('编辑'),
+                          Icon(Icons.edit, size: isElderMode ? 24 : 20),
+                          SizedBox(width: isElderMode ? 12 : 8),
+                          Text('编辑', style: TextStyle(fontSize: isElderMode ? 18 : 14)),
                         ],
                       ),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete, color: Colors.red),
-                          SizedBox(width: 8),
-                          Text('删除', style: TextStyle(color: Colors.red)),
+                          Icon(Icons.delete, color: Colors.red, size: isElderMode ? 24 : 20),
+                          SizedBox(width: isElderMode ? 12 : 8),
+                          Text('删除', style: TextStyle(color: Colors.red, fontSize: isElderMode ? 18 : 14)),
                         ],
                       ),
                     ),
@@ -191,47 +200,50 @@ class _MedicationListItem extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: isElderMode ? 12 : 8),
             Text(
               '${medication.dosage} · ${medication.usageTypeName}',
               style: TextStyle(
-                fontSize: 14,
+                fontSize: isElderMode ? 18 : 14,
                 color: Colors.grey[600],
               ),
             ),
             Text(
               medication.frequency,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: isElderMode ? 18 : 14,
                 color: Colors.grey[600],
               ),
             ),
             if (medication.reminderTimes.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              SizedBox(height: isElderMode ? 12 : 8),
               Wrap(
                 spacing: 8,
                 children: medication.reminderTimes
                     .map((time) => Chip(
-                          label: Text(time),
+                          label: Text(time, style: TextStyle(fontSize: isElderMode ? 16 : 12)),
                           visualDensity: VisualDensity.compact,
                         ))
                     .toList(),
               ),
             ],
             if (medication.hasVideo) ...[
-              const SizedBox(height: 12),
+              SizedBox(height: isElderMode ? 16 : 12),
               OutlinedButton.icon(
                 onPressed: () => _showVideo(context),
-                icon: const Icon(Icons.play_circle_outline),
-                label: const Text('使用视频'),
+                icon: Icon(Icons.play_circle_outline, size: isElderMode ? 24 : 20),
+                label: Text('使用视频', style: TextStyle(fontSize: isElderMode ? 16 : 14)),
               ),
             ],
-            const SizedBox(height: 12),
+            SizedBox(height: isElderMode ? 16 : 12),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: onTake,
-                child: const Text('标记已服用'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: Size(double.infinity, isElderMode ? 56 : 48),
+                ),
+                child: Text('标记已服用', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
               ),
             ),
           ],

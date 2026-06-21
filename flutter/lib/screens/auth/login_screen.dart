@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/user_provider.dart';
+import '../../widgets/effects/liquid_glass.dart';
 
 /// 登录页面
 class LoginScreen extends StatefulWidget {
@@ -28,69 +29,96 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 48),
-            // Logo和标题
-            Icon(
-              Icons.medical_services_outlined,
-              size: 80,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 24),
-            Text(
-              '康复陪伴助手',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '让康复之路不再孤单',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey[600],
-                  ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-
-            // 登录方式切换
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 24),
-              decoration: BoxDecoration(
-                color: Colors.grey[200],
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                indicator: BoxDecoration(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFE8F5E9),
+              Color(0xFFF3E5F5),
+              Color(0xFFFFF8E1),
+            ],
+            stops: [0.0, 0.5, 1.0],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              const SizedBox(height: 48),
+              // Logo和标题
+              LiquidGlass(
+                borderRadius: 24,
+                blur: 20,
+                padding: const EdgeInsets.all(24),
+                backgroundColor: const Color.fromRGBO(255, 255, 255, 0.6),
+                child: Icon(
+                  Icons.medical_services_outlined,
+                  size: 80,
                   color: Theme.of(context).colorScheme.primary,
-                  borderRadius: BorderRadius.circular(12),
                 ),
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.grey[700],
-                dividerColor: Colors.transparent,
-                tabs: const [
-                  Tab(text: '账号登录'),
-                  Tab(text: '手机验证码'),
-                ],
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
+              Text(
+                '康复陪伴助手',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '让康复之路不再孤单',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.grey[600],
+                    ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 32),
 
-            // Tab内容
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: const [
-                  AccountLoginTab(),
-                  PhoneLoginTab(),
-                ],
+              // 登录方式切换
+              LiquidGlass(
+                borderRadius: 16,
+                blur: 16,
+                padding: EdgeInsets.zero,
+                margin: const EdgeInsets.symmetric(horizontal: 24),
+                backgroundColor: const Color.fromRGBO(255, 255, 255, 0.7),
+                child: TabBar(
+                  controller: _tabController,
+                  indicator: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  labelColor: Colors.white,
+                  unselectedLabelColor: Colors.grey[700],
+                  dividerColor: Colors.transparent,
+                  tabs: const [
+                    Tab(text: '账号登录'),
+                    Tab(text: '手机验证码'),
+                  ],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 24),
+
+              // Tab内容
+              Expanded(
+                child: LiquidGlass(
+                  borderRadius: 24,
+                  blur: 20,
+                  padding: const EdgeInsets.all(24),
+                  margin: const EdgeInsets.symmetric(horizontal: 24),
+                  backgroundColor: const Color.fromRGBO(255, 255, 255, 0.8),
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: const [
+                      AccountLoginTab(),
+                      PhoneLoginTab(),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

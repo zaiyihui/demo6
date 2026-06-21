@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../providers/mode_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../models/task.dart';
 
@@ -27,21 +28,27 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isElderMode = context.watch<ModeProvider>().isElderMode;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('添加任务'),
+        title: Text('添加任务', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(isElderMode ? 24 : 16),
           children: [
             // 任务标题
             TextFormField(
               controller: _titleController,
-              decoration: const InputDecoration(
+              style: TextStyle(fontSize: isElderMode ? 20 : 16),
+              decoration: InputDecoration(
                 labelText: '任务标题',
                 hintText: '如：做康复体操',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
+                ),
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) {
@@ -55,22 +62,29 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
             // 任务描述
             TextFormField(
               controller: _descriptionController,
-              decoration: const InputDecoration(
+              style: TextStyle(fontSize: isElderMode ? 20 : 16),
+              decoration: InputDecoration(
                 labelText: '任务描述（可选）',
                 hintText: '详细说明...',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
+                ),
               ),
               maxLines: 3,
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: isElderMode ? 24 : 16),
 
             // 截止时间
-            _buildDeadlinePicker(),
-            const SizedBox(height: 32),
+            _buildDeadlinePicker(isElderMode),
+            SizedBox(height: isElderMode ? 32 : 24),
 
             // 保存按钮
             ElevatedButton(
               onPressed: _save,
-              child: const Text('添加'),
+              style: ElevatedButton.styleFrom(
+                minimumSize: Size(double.infinity, isElderMode ? 56 : 48),
+              ),
+              child: Text('添加', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
             ),
           ],
         ),
@@ -78,33 +92,35 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     );
   }
 
-  Widget _buildDeadlinePicker() {
+  Widget _buildDeadlinePicker(bool isElderMode) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           '截止时间',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          style: TextStyle(fontSize: isElderMode ? 18 : 16, fontWeight: FontWeight.w600),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: isElderMode ? 12 : 8),
         Row(
           children: [
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: _selectDate,
-                icon: const Icon(Icons.calendar_today),
+                icon: Icon(Icons.calendar_today, size: isElderMode ? 24 : 20),
                 label: Text(
                   '${_deadline.year}-${_deadline.month.toString().padLeft(2, '0')}-${_deadline.day.toString().padLeft(2, '0')}',
+                  style: TextStyle(fontSize: isElderMode ? 18 : 14),
                 ),
               ),
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: isElderMode ? 16 : 12),
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: _selectTime,
-                icon: const Icon(Icons.access_time),
+                icon: Icon(Icons.access_time, size: isElderMode ? 24 : 20),
                 label: Text(
                   '${_deadline.hour.toString().padLeft(2, '0')}:${_deadline.minute.toString().padLeft(2, '0')}',
+                  style: TextStyle(fontSize: isElderMode ? 18 : 14),
                 ),
               ),
             ),

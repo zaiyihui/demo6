@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/task_provider.dart';
+import '../../providers/mode_provider.dart';
 import '../../models/task.dart';
 import 'add_task_screen.dart';
 
@@ -36,12 +37,15 @@ class _TaskListScreenState extends State<TaskListScreen>
   @override
   Widget build(BuildContext context) {
     final taskProvider = context.watch<TaskProvider>();
+    final isElderMode = context.watch<ModeProvider>().isElderMode;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('每日任务'),
+        title: Text('每日任务', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
         bottom: TabBar(
           controller: _tabController,
+          labelStyle: TextStyle(fontSize: isElderMode ? 18 : 14),
+          unselectedLabelStyle: TextStyle(fontSize: isElderMode ? 16 : 12),
           tabs: const [
             Tab(text: '待完成'),
             Tab(text: '已完成'),
@@ -56,18 +60,20 @@ class _TaskListScreenState extends State<TaskListScreen>
             emptyMessage: '暂无待完成任务',
             onComplete: (id) => taskProvider.completeTask(id),
             onDelete: (id) => _deleteTask(id),
+            isElderMode: isElderMode,
           ),
           _TaskList(
             tasks: taskProvider.completedTasks,
             emptyMessage: '暂无已完成任务',
             onComplete: null,
             onDelete: (id) => _deleteTask(id),
+            isElderMode: isElderMode,
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _addTask(context),
-        child: const Icon(Icons.add),
+        child: Icon(Icons.add, size: isElderMode ? 32 : 24),
       ),
     );
   }
@@ -109,12 +115,14 @@ class _TaskList extends StatelessWidget {
   final String emptyMessage;
   final Function(int)? onComplete;
   final Function(int) onDelete;
+  final bool isElderMode;
 
   const _TaskList({
     required this.tasks,
     required this.emptyMessage,
     this.onComplete,
     required this.onDelete,
+    required this.isElderMode,
   });
 
   @override
@@ -126,14 +134,14 @@ class _TaskList extends StatelessWidget {
           children: [
             Icon(
               Icons.checklist_outlined,
-              size: 80,
+              size: isElderMode ? 100 : 80,
               color: Colors.grey[300],
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: isElderMode ? 24 : 16),
             Text(
               emptyMessage,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: isElderMode ? 22 : 18,
                 color: Colors.grey[500],
               ),
             ),
@@ -145,7 +153,7 @@ class _TaskList extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: () => context.read<TaskProvider>().loadTasks(),
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(isElderMode ? 20 : 16),
         itemCount: tasks.length,
         itemBuilder: (context, index) {
           final task = tasks[index];
@@ -153,6 +161,7 @@ class _TaskList extends StatelessWidget {
             task: task,
             onComplete: onComplete != null ? () => onComplete!(task.id) : null,
             onDelete: () => onDelete(task.id),
+            isElderMode: isElderMode,
           );
         },
       ),
@@ -164,11 +173,13 @@ class _TaskListItem extends StatelessWidget {
   final Task task;
   final VoidCallback? onComplete;
   final VoidCallback onDelete;
+  final bool isElderMode;
 
   const _TaskListItem({
     required this.task,
     this.onComplete,
     required this.onDelete,
+    required this.isElderMode,
   });
 
   @override
@@ -176,20 +187,20 @@ class _TaskListItem extends StatelessWidget {
     final isCompleted = task.status == TaskStatus.completed;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: EdgeInsets.only(bottom: isElderMode ? 16 : 12),
       child: InkWell(
         onTap: () => _showTaskDetail(context),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(isElderMode ? 20 : 12),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(isElderMode ? 20 : 16),
           child: Row(
             children: [
               // 完成状态图标
               GestureDetector(
                 onTap: onComplete,
                 child: Container(
-                  width: 28,
-                  height: 28,
+                  width: isElderMode ? 36 : 28,
+                  height: isElderMode ? 36 : 28,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isCompleted
@@ -203,14 +214,13 @@ class _TaskListItem extends StatelessWidget {
                     ),
                   ),
                   child: isCompleted
-                      ? const Icon(Icons.check, color: Colors.white, size: 18)
+                      ? Icon(Icons.check, color: Colors.white, size: isElderMode ? 22 : 18)
                       : task.isOverdue
-                          ? const Icon(Icons.warning,
-                              color: Colors.red, size: 16)
+                          ? Icon(Icons.warning, color: Colors.red, size: isElderMode ? 20 : 16)
                           : null,
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: isElderMode ? 16 : 12),
 
               // 任务内容
               Expanded(
@@ -220,38 +230,37 @@ class _TaskListItem extends StatelessWidget {
                     Text(
                       task.title,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: isElderMode ? 20 : 16,
                         fontWeight: FontWeight.w500,
-                        decoration:
-                            isCompleted ? TextDecoration.lineThrough : null,
+                        decoration: isCompleted ? TextDecoration.lineThrough : null,
                         color: isCompleted ? Colors.grey : null,
                       ),
                     ),
                     if (task.description.isNotEmpty) ...[
-                      const SizedBox(height: 4),
+                      SizedBox(height: isElderMode ? 6 : 4),
                       Text(
                         task.description,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: isElderMode ? 16 : 14,
                           color: Colors.grey[600],
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                    const SizedBox(height: 4),
+                    SizedBox(height: isElderMode ? 6 : 4),
                     Row(
                       children: [
                         Icon(
                           Icons.schedule,
-                          size: 14,
+                          size: isElderMode ? 18 : 14,
                           color: task.isOverdue ? Colors.red : Colors.grey[500],
                         ),
-                        const SizedBox(width: 4),
+                        SizedBox(width: isElderMode ? 6 : 4),
                         Text(
                           _formatDeadline(task.deadline),
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: isElderMode ? 14 : 12,
                             color: task.isOverdue ? Colors.red : Colors.grey[500],
                           ),
                         ),
@@ -265,23 +274,23 @@ class _TaskListItem extends StatelessWidget {
               PopupMenuButton(
                 itemBuilder: (context) => [
                   if (onComplete != null)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'complete',
                       child: Row(
                         children: [
-                          Icon(Icons.check_circle),
-                          SizedBox(width: 8),
-                          Text('完成'),
+                          Icon(Icons.check_circle, size: isElderMode ? 24 : 20),
+                          SizedBox(width: isElderMode ? 12 : 8),
+                          Text('完成', style: TextStyle(fontSize: isElderMode ? 16 : 14)),
                         ],
                       ),
                     ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete, color: Colors.red),
-                        SizedBox(width: 8),
-                        Text('删除', style: TextStyle(color: Colors.red)),
+                        Icon(Icons.delete, color: Colors.red, size: isElderMode ? 24 : 20),
+                        SizedBox(width: isElderMode ? 12 : 8),
+                        Text('删除', style: TextStyle(color: Colors.red, fontSize: isElderMode ? 16 : 14)),
                       ],
                     ),
                   ),
@@ -314,40 +323,51 @@ class _TaskListItem extends StatelessWidget {
   }
 
   void _showTaskDetail(BuildContext context) {
+    final isElderMode = context.read<ModeProvider>().isElderMode;
+
     showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(isElderMode ? 32 : 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 task.title,
-                style: const TextStyle(
-                  fontSize: 20,
+                style: TextStyle(
+                  fontSize: isElderMode ? 26 : 20,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: isElderMode ? 20 : 16),
               if (task.description.isNotEmpty) ...[
-                const Text(
+                Text(
                   '任务描述',
-                  style: TextStyle(fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    fontSize: isElderMode ? 18 : 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Text(task.description),
-                const SizedBox(height: 16),
+                SizedBox(height: isElderMode ? 12 : 8),
+                Text(
+                  task.description,
+                  style: TextStyle(fontSize: isElderMode ? 18 : 16),
+                ),
+                SizedBox(height: isElderMode ? 20 : 16),
               ],
               Row(
                 children: [
-                  const Icon(Icons.schedule, size: 16),
-                  const SizedBox(width: 8),
-                  Text('截止时间: ${_formatDeadline(task.deadline)}'),
+                  Icon(Icons.schedule, size: isElderMode ? 24 : 16),
+                  SizedBox(width: isElderMode ? 12 : 8),
+                  Text(
+                    '截止时间: ${_formatDeadline(task.deadline)}',
+                    style: TextStyle(fontSize: isElderMode ? 18 : 14),
+                  ),
                 ],
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: isElderMode ? 32 : 24),
               if (onComplete != null)
                 SizedBox(
                   width: double.infinity,
@@ -356,7 +376,13 @@ class _TaskListItem extends StatelessWidget {
                       Navigator.pop(context);
                       onComplete?.call();
                     },
-                    child: const Text('完成任务'),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: Size(double.infinity, isElderMode ? 64 : 56),
+                    ),
+                    child: Text(
+                      '完成任务',
+                      style: TextStyle(fontSize: isElderMode ? 20 : 16),
+                    ),
                   ),
                 ),
             ],
