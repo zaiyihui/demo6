@@ -1,0 +1,212 @@
+### 康复陪伴助手 API 测试文件
+### 使用 VS Code REST Client 扩展测试
+
+@baseUrl = http://localhost:8086/api/v1
+@token = your_jwt_token_here
+
+### ==================== 健康检查 ====================
+
+# 健康检查
+GET http://localhost:8086/health
+
+### ==================== 认证模块 ====================
+
+# 发送验证码
+POST {{baseUrl}}/auth/send_sms
+Content-Type: application/json
+
+{
+    "phone": "13800138000"
+}
+
+### 登录 (需要先发送验证码)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+    "phone": "13800138000",
+    "code": "123456"
+}
+
+### ==================== 用户模块 ====================
+
+# 获取用户资料
+GET {{baseUrl}}/user/profile
+Authorization: Bearer {{token}}
+
+### 更新用户资料
+PUT {{baseUrl}}/user/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "nickname": "新昵称"
+}
+
+### 切换模式 (0=标准版, 1=长辈模式)
+PUT {{baseUrl}}/user/mode
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "mode": 1
+}
+
+### ==================== 医嘱模块 ====================
+
+# 获取医嘱列表
+GET {{baseUrl}}/medical/records?page=1&page_size=20
+Authorization: Bearer {{token}}
+
+### 上传医嘱图片
+POST {{baseUrl}}/medical/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary
+
+------WebKitFormBoundary
+Content-Disposition: form-data; name="file"; filename="test.jpg"
+Content-Type: image/jpeg
+
+< ./test.jpg
+------WebKitFormBoundary
+Content-Disposition: form-data; name="type"
+
+image
+------WebKitFormBoundary--
+
+### 解析医嘱
+POST {{baseUrl}}/medical/parse/1
+Authorization: Bearer {{token}}
+
+### 获取医嘱详情
+GET {{baseUrl}}/medical/records/1
+Authorization: Bearer {{token}}
+
+### 删除医嘱
+DELETE {{baseUrl}}/medical/records/1
+Authorization: Bearer {{token}}
+
+### ==================== 用药模块 ====================
+
+# 获取药品列表
+GET {{baseUrl}}/medications
+Authorization: Bearer {{token}}
+
+# 获取今日用药
+GET {{baseUrl}}/medications/today
+Authorization: Bearer {{token}}
+
+### 添加药品
+POST {{baseUrl}}/medications
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "name": "阿司匹林",
+    "dosage": "100mg",
+    "usage_type": 1,
+    "frequency": "每日一次",
+    "reminder_times": ["08:00", "20:00"],
+    "start_date": "2024-01-01",
+    "end_date": "2024-01-31"
+}
+
+### 更新药品
+PUT {{baseUrl}}/medications/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "name": "阿司匹林",
+    "dosage": "200mg"
+}
+
+### 标记已服用
+POST {{baseUrl}}/medications/1/take
+Authorization: Bearer {{token}}
+
+### 删除药品
+DELETE {{baseUrl}}/medications/1
+Authorization: Bearer {{token}}
+
+### ==================== 任务模块 ====================
+
+# 获取任务列表
+GET {{baseUrl}}/tasks
+Authorization: Bearer {{token}}
+
+### 创建任务
+POST {{baseUrl}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "title": "做康复体操",
+    "description": "每天上午10点进行康复体操训练",
+    "deadline": "2024-01-01T10:00:00Z"
+}
+
+### 更新任务
+PUT {{baseUrl}}/tasks/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "title": "做康复体操",
+    "status": 1
+}
+
+### 完成任务
+PUT {{baseUrl}}/tasks/1/complete
+Authorization: Bearer {{token}}
+
+### 删除任务
+DELETE {{baseUrl}}/tasks/1
+Authorization: Bearer {{token}}
+
+### ==================== 康复进度 ====================
+
+# 获取康复进度
+GET {{baseUrl}}/progress
+Authorization: Bearer {{token}}
+
+### 更新康复进度
+PUT {{baseUrl}}/progress
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "completed_days": 16,
+    "current_phase": "第三阶段"
+}
+
+### ==================== 亲友模块 ====================
+
+# 获取亲友列表
+GET {{baseUrl}}/family
+Authorization: Bearer {{token}}
+
+### 添加亲友
+POST {{baseUrl}}/family
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "phone": "13800138001",
+    "relation": "父母"
+}
+
+### 移除亲友
+DELETE {{baseUrl}}/family/1
+Authorization: Bearer {{token}}
+
+### ==================== 备份模块 ====================
+
+# 获取备份信息
+GET {{baseUrl}}/backup
+Authorization: Bearer {{token}}
+
+# 手动备份
+POST {{baseUrl}}/backup
+Authorization: Bearer {{token}}

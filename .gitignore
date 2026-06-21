@@ -1,0 +1,52 @@
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+vendor/
+backend/tmp/
+backend/uploads/
+backend/air.log
+
+# Go coverage
+*.out
+coverage.txt
+
+# Flutter
+flutter/.dart_tool/
+flutter/.packages
+flutter/.pub/
+flutter/.idea/
+flutter/build/
+flutter/.flutter-plugins
+flutter/.flutter-plugins-dependencies
+flutter/*.iml
+
+# Flutter Web
+flutter/web/
+
+# Environment
+.env
+.env.local
+*.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Uploads
+uploads/
