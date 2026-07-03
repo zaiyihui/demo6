@@ -67,11 +67,13 @@ CREATE TABLE IF NOT EXISTS medications (
     frequency VARCHAR(100) COMMENT '服用频率',
     reminder_times TEXT COMMENT 'JSON数组提醒时间',
     video_url VARCHAR(500) COMMENT '教学视频URL',
+    treatment_phase TINYINT DEFAULT 2 COMMENT '治疗阶段：1=术前准备, 2=术后恢复, 3=康复训练, 4=维持治疗',
     start_date DATE,
     end_date DATE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_user_id (user_id)
+    INDEX idx_user_id (user_id),
+    INDEX idx_treatment_phase (treatment_phase)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='药品表';
 
 -- 用药记录表
@@ -96,11 +98,13 @@ CREATE TABLE IF NOT EXISTS daily_tasks (
     deadline DATETIME,
     status TINYINT DEFAULT 0 COMMENT '0=待完成, 1=已完成',
     completed_at DATETIME,
+    medication_id BIGINT COMMENT '关联用药ID',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_user_id (user_id),
     INDEX idx_deadline (deadline),
-    INDEX idx_status (status)
+    INDEX idx_status (status),
+    INDEX idx_medication_id (medication_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='每日任务表';
 
 -- 康复进度表
@@ -160,8 +164,8 @@ INSERT INTO daily_tasks (user_id, title, description, deadline, status) VALUES
 (1, '按时服药', '记得服用阿司匹林', DATE_ADD(NOW(), INTERVAL 4 HOUR), 0);
 
 -- 测试药品
-INSERT INTO medications (user_id, name, dosage, usage_type, frequency, reminder_times, start_date, end_date) VALUES
-(1, '阿司匹林', '100mg', 1, '每日一次', '["08:00"]', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY)),
-(1, '滴耳液', '2滴', 2, '每日两次', '["08:00", "20:00"]', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 7 DAY));
+INSERT INTO medications (user_id, name, dosage, usage_type, frequency, reminder_times, video_url, treatment_phase, start_date, end_date) VALUES
+(1, '阿司匹林', '100mg', 1, '每日一次', '["08:00"]', '', 2, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY)),
+(1, '滴耳液', '2滴', 2, '每日两次', '["08:00", "20:00"]', '', 2, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 7 DAY));
 
 SELECT '数据库初始化完成!' AS message;

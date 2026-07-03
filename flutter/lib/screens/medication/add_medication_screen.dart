@@ -38,7 +38,8 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   final _frequencyController = TextEditingController();
 
   MedicationUsageType _usageType = MedicationUsageType.oral;
-  List<TimeOfDay> _reminderTimes = [const TimeOfDay(hour: 8, minute: 0)];
+  TreatmentPhase _treatmentPhase = TreatmentPhase.postoperative;
+  final List<TimeOfDay> _reminderTimes = [const TimeOfDay(hour: 8, minute: 0)];
   DateTime _startDate = DateTime.now();
   DateTime _endDate = DateTime.now().add(const Duration(days: 30));
 
@@ -52,8 +53,10 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
       _dosageController.text = widget.medication!.dosage;
       _frequencyController.text = widget.medication!.frequency;
       _usageType = widget.medication!.usageType;
+      _treatmentPhase = widget.medication!.treatmentPhase;
       _startDate = widget.medication!.startDate;
       _endDate = widget.medication!.endDate;
+      _reminderTimes.clear();
       for (final t in widget.medication!.reminderTimes) {
         final parts = t.split(':');
         if (parts.length == 2) {
@@ -62,6 +65,9 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
             minute: int.tryParse(parts[1]) ?? 0,
           ));
         }
+      }
+      if (_reminderTimes.isEmpty) {
+        _reminderTimes.add(const TimeOfDay(hour: 8, minute: 0));
       }
     }
   }
@@ -211,6 +217,25 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
             ),
             SizedBox(height: isElderMode ? 24 : 16),
 
+            // 治疗阶段
+            _buildSectionTitle('治疗阶段', isElderMode),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: TreatmentPhase.values.map((phase) {
+                return ChoiceChip(
+                  label: Text(phase.name, style: TextStyle(fontSize: isElderMode ? 16 : 14)),
+                  selected: _treatmentPhase == phase,
+                  onSelected: (selected) {
+                    setState(() {
+                      _treatmentPhase = phase;
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+            SizedBox(height: isElderMode ? 24 : 16),
+
             // 提醒时间
             _buildSectionTitle('提醒时间', isElderMode),
             SizedBox(height: isElderMode ? 12 : 8),
@@ -310,6 +335,7 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
           .toList(),
       videoUrl: widget.medication?.videoUrl,
       hasVideo: widget.medication?.hasVideo ?? false,
+      treatmentPhase: _treatmentPhase,
       startDate: _startDate,
       endDate: _endDate,
     );

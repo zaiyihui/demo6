@@ -14,6 +14,7 @@ class Task {
   final TaskStatus status;
   final DateTime? completedAt;
   final bool isOverdue;
+  final int medicationId;
 
   Task({
     required this.id,
@@ -24,6 +25,7 @@ class Task {
     required this.status,
     this.completedAt,
     required this.isOverdue,
+    this.medicationId = 0,
   });
 
   /// 截止时间格式化字符串
@@ -56,6 +58,7 @@ class Task {
           ? DateTime.parse(json['completed_at'])
           : null,
       isOverdue: json['is_overdue'] ?? false,
+      medicationId: json['medication_id'] ?? 0,
     );
   }
 
@@ -65,6 +68,7 @@ class Task {
       'description': description,
       'deadline': deadline.toIso8601String(),
       'status': status == TaskStatus.completed ? 1 : 0,
+      'medication_id': medicationId,
     };
   }
 
@@ -77,6 +81,7 @@ class Task {
     TaskStatus? status,
     DateTime? completedAt,
     bool? isOverdue,
+    int? medicationId,
   }) {
     return Task(
       id: id ?? this.id,
@@ -87,6 +92,7 @@ class Task {
       status: status ?? this.status,
       completedAt: completedAt ?? this.completedAt,
       isOverdue: isOverdue ?? this.isOverdue,
+      medicationId: medicationId ?? this.medicationId,
     );
   }
 }

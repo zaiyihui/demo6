@@ -35,6 +35,12 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+// RefreshClaims 刷新Token声明结构
+type RefreshClaims struct {
+	UserID int64 `json:"user_id"`
+	jwt.RegisteredClaims
+}
+
 // GenerateToken 生成JWT Token
 func GenerateToken(userID int64, phone string, secret string, expireHours int) (string, error) {
 	claims := &Claims{
@@ -49,6 +55,36 @@ func GenerateToken(userID int64, phone string, secret string, expireHours int) (
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(secret))
+}
+
+// GenerateRefreshToken 生成刷新Token
+func GenerateRefreshToken(userID int64, secret string, expireHours int) (string, error) {
+	claims := &RefreshClaims{
+		UserID: userID,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Duration(expireHours) * time.Hour)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			NotBefore: jwt.NewNumericDate(time.Now()),
+		},
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString([]byte(secret))
+}
+
+// ParseRefreshToken 解析刷新Token
+func ParseRefreshToken(tokenString string, secret string) (*RefreshClaims, error) {
+	token, err := jwt.ParseWithClaims(tokenString, &RefreshClaims{}, func(token *jwt.Token) (interface{}, error) {
+		return []byte(secret), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if claims, ok := token.Claims.(*RefreshClaims); ok && token.Valid {
+		return claims, nil
+	}
+	return nil, fmt.Errorf("无效的刷新Token")
 }
 
 // ParseToken 解析JWT Token

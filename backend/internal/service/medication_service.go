@@ -29,25 +29,30 @@ func NewMedicationService(medicationRepo *repository.MedicationRepository, redis
 
 // CreateMedicationRequest 创建药品请求
 type CreateMedicationRequest struct {
-	Name          string   `json:"name" binding:"required"`
-	Dosage        string   `json:"dosage"`
-	UsageType     int      `json:"usage_type" binding:"required,oneof=1 2 3"`
-	Frequency     string   `json:"frequency"`
-	ReminderTimes []string `json:"reminder_times"`
-	VideoURL      string   `json:"video_url"`
-	StartDate     string   `json:"start_date"`
-	EndDate       string   `json:"end_date"`
+	Name            string   `json:"name" binding:"required"`
+	Dosage          string   `json:"dosage"`
+	UsageType       int      `json:"usage_type" binding:"required,oneof=1 2 3"`
+	Frequency       string   `json:"frequency"`
+	ReminderTimes   []string `json:"reminder_times"`
+	VideoURL        string   `json:"video_url"`
+	TreatmentPhase  int      `json:"treatment_phase"`
+	StartDate       string   `json:"start_date"`
+	EndDate         string   `json:"end_date"`
 }
 
 // Create 创建药品
 func (s *MedicationService) Create(userID int64, req *CreateMedicationRequest) (*model.Medication, error) {
 	medication := &model.Medication{
-		UserID:    userID,
-		Name:      req.Name,
-		Dosage:    req.Dosage,
-		UsageType: model.MedicationUsageType(req.UsageType),
-		Frequency: req.Frequency,
-		VideoURL:  req.VideoURL,
+		UserID:         userID,
+		Name:           req.Name,
+		Dosage:         req.Dosage,
+		UsageType:      model.MedicationUsageType(req.UsageType),
+		Frequency:      req.Frequency,
+		VideoURL:       req.VideoURL,
+		TreatmentPhase: model.TreatmentPhase(req.TreatmentPhase),
+	}
+	if medication.TreatmentPhase == 0 {
+		medication.TreatmentPhase = model.PhasePostoperative
 	}
 	medication.SetReminderTimes(req.ReminderTimes)
 
@@ -106,14 +111,15 @@ func (s *MedicationService) GetList(userID int64) ([]*model.MedicationResponse, 
 
 // UpdateMedicationRequest 更新药品请求
 type UpdateMedicationRequest struct {
-	Name          string   `json:"name"`
-	Dosage        string   `json:"dosage"`
-	UsageType     int      `json:"usage_type"`
-	Frequency     string   `json:"frequency"`
-	ReminderTimes []string `json:"reminder_times"`
-	VideoURL      string   `json:"video_url"`
-	StartDate     string   `json:"start_date"`
-	EndDate       string   `json:"end_date"`
+	Name            string   `json:"name"`
+	Dosage          string   `json:"dosage"`
+	UsageType       int      `json:"usage_type"`
+	Frequency       string   `json:"frequency"`
+	ReminderTimes   []string `json:"reminder_times"`
+	VideoURL        string   `json:"video_url"`
+	TreatmentPhase  int      `json:"treatment_phase"`
+	StartDate       string   `json:"start_date"`
+	EndDate         string   `json:"end_date"`
 }
 
 // Update 更新药品
@@ -143,6 +149,9 @@ func (s *MedicationService) Update(userID, medicationID int64, req *UpdateMedica
 	}
 	if req.VideoURL != "" {
 		medication.VideoURL = req.VideoURL
+	}
+	if req.TreatmentPhase > 0 {
+		medication.TreatmentPhase = model.TreatmentPhase(req.TreatmentPhase)
 	}
 	if req.StartDate != "" {
 		if t, err := time.Parse("2006-01-02", req.StartDate); err == nil {

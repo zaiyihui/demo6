@@ -4,8 +4,9 @@ import '../../providers/medication_provider.dart';
 import '../../providers/mode_provider.dart';
 import '../../models/medication.dart';
 import 'add_medication_screen.dart';
+import '../../widgets/empty_state.dart';
 
-/// 用药列表页面
+/// 用药列表页面（按治疗阶段分组）
 class MedicationListScreen extends StatefulWidget {
   const MedicationListScreen({super.key});
 
@@ -24,58 +25,48 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
     await context.read<MedicationProvider>().loadMedications();
   }
 
+  Map<TreatmentPhase, List<Medication>> _groupByPhase(List<Medication> medications) {
+    final groups = <TreatmentPhase, List<Medication>>{};
+    for (final phase in TreatmentPhase.values) {
+      groups[phase] = [];
+    }
+    for (final med in medications) {
+      groups[med.treatmentPhase]!.add(med);
+    }
+    return groups;
+  }
+
   @override
   Widget build(BuildContext context) {
     final medicationProvider = context.watch<MedicationProvider>();
     final isElderMode = context.watch<ModeProvider>().isElderMode;
     final medications = medicationProvider.medications;
+    final groupedMedications = _groupByPhase(medications);
 
     return Scaffold(
       appBar: AppBar(
         title: Text('用药管理', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
       ),
       body: medications.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.medication_outlined,
-                    size: isElderMode ? 100 : 80,
-                    color: Colors.grey[300],
-                  ),
-                  SizedBox(height: isElderMode ? 24 : 16),
-                  Text(
-                    '暂无药品',
-                    style: TextStyle(
-                      fontSize: isElderMode ? 22 : 18,
-                      color: Colors.grey[500],
-                    ),
-                  ),
-                  SizedBox(height: isElderMode ? 32 : 24),
-                  ElevatedButton.icon(
-                    onPressed: () => _addMedication(context),
-                    icon: Icon(isElderMode ? Icons.add_circle : Icons.add, size: isElderMode ? 28 : 24),
-                    label: Text('添加药品', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: Size(double.infinity, isElderMode ? 64 : 48),
-                    ),
-                  ),
-                ],
-              ),
+          ? MedicationEmptyState(
+              isElderMode: isElderMode,
+              onAddMedication: () => _addMedication(context),
             )
           : RefreshIndicator(
               onRefresh: _loadData,
               child: ListView.builder(
                 padding: EdgeInsets.all(isElderMode ? 20 : 16),
-                itemCount: medications.length,
+                itemCount: TreatmentPhase.values.length,
                 itemBuilder: (context, index) {
-                  final med = medications[index];
-                  return _MedicationListItem(
-                    medication: med,
-                    onTake: () => medicationProvider.takeMedication(med.id),
-                    onDelete: () => _deleteMedication(med.id),
-                    onEdit: () => _editMedication(context, med),
+                  final phase = TreatmentPhase.values[index];
+                  final phaseMedications = groupedMedications[phase]!;
+                  if (phaseMedications.isEmpty) return const SizedBox.shrink();
+                  return _PhaseGroup(
+                    phase: phase,
+                    medications: phaseMedications,
+                    onTake: (id) => medicationProvider.takeMedication(id),
+                    onDelete: (id) => _deleteMedication(id),
+                    onEdit: (med) => _editMedication(context, med),
                     isElderMode: isElderMode,
                   );
                 },
@@ -83,7 +74,9 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _addMedication(context),
-        child: Icon(Icons.add, size: isElderMode ? 32 : 24),
+        mini: false,
+        elevation: isElderMode ? 8 : 6,
+        child: Icon(Icons.add, size: isElderMode ? 36 : 24),
       ),
     );
   }
@@ -129,6 +122,83 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
   }
 }
 
+class _PhaseGroup extends StatelessWidget {
+  final TreatmentPhase phase;
+  final List<Medication> medications;
+  final void Function(int) onTake;
+  final void Function(int) onDelete;
+  final void Function(Medication) onEdit;
+  final bool isElderMode;
+
+  const _PhaseGroup({
+    required this.phase,
+    required this.medications,
+    required this.onTake,
+    required this.onDelete,
+    required this.onEdit,
+    required this.isElderMode,
+  });
+
+  Color _getPhaseColor(TreatmentPhase phase) {
+    switch (phase) {
+      case TreatmentPhase.preoperative:
+        return Colors.blue;
+      case TreatmentPhase.postoperative:
+        return Colors.green;
+      case TreatmentPhase.rehabilitation:
+        return Colors.orange;
+      case TreatmentPhase.maintenance:
+        return Colors.purple;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(bottom: isElderMode ? 12 : 8, left: isElderMode ? 8 : 4),
+          child: Row(
+            children: [
+              Container(
+                width: isElderMode ? 8 : 6,
+                height: isElderMode ? 24 : 20,
+                color: _getPhaseColor(phase),
+                margin: EdgeInsets.only(right: isElderMode ? 12 : 8),
+              ),
+              Text(
+                phase.name,
+                style: TextStyle(
+                  fontSize: isElderMode ? 20 : 16,
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+              SizedBox(width: isElderMode ? 12 : 8),
+              Text(
+                '${medications.length}种药品',
+                style: TextStyle(
+                  fontSize: isElderMode ? 16 : 13,
+                  color: Colors.grey[500],
+                ),
+              ),
+            ],
+          ),
+        ),
+        ...medications.map((med) => _MedicationListItem(
+              medication: med,
+              onTake: () => onTake(med.id),
+              onDelete: () => onDelete(med.id),
+              onEdit: () => onEdit(med),
+              isElderMode: isElderMode,
+            )),
+        SizedBox(height: isElderMode ? 20 : 16),
+      ],
+    );
+  }
+}
+
 class _MedicationListItem extends StatelessWidget {
   final Medication medication;
   final VoidCallback onTake;
@@ -147,7 +217,7 @@ class _MedicationListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: EdgeInsets.only(bottom: isElderMode ? 16 : 12),
+      margin: EdgeInsets.only(bottom: isElderMode ? 12 : 8),
       child: Padding(
         padding: EdgeInsets.all(isElderMode ? 20 : 16),
         child: Column(

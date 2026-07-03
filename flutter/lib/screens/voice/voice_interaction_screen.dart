@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import '../../providers/mode_provider.dart';
 import '../../widgets/effects/liquid_glass.dart';
+import '../../config/theme.dart';
 
 /// 语音交互页面
 class VoiceInteractionScreen extends StatefulWidget {
@@ -18,6 +20,7 @@ class _VoiceInteractionScreenState extends State<VoiceInteractionScreen>
     with SingleTickerProviderStateMixin {
   final stt.SpeechToText _speech = stt.SpeechToText();
   final AudioPlayer _audioPlayer = AudioPlayer();
+  final FlutterTts _flutterTts = FlutterTts();
   final TextEditingController _textController = TextEditingController();
 
   bool _isListening = false;
@@ -53,6 +56,7 @@ class _VoiceInteractionScreenState extends State<VoiceInteractionScreen>
   void dispose() {
     _speech.stop();
     _audioPlayer.dispose();
+    _flutterTts.stop();
     _animationController.dispose();
     _textController.dispose();
     super.dispose();
@@ -102,15 +106,35 @@ class _VoiceInteractionScreenState extends State<VoiceInteractionScreen>
 
     setState(() => _isSpeaking = true);
 
-    // 模拟语音播报
-    await Future.delayed(const Duration(seconds: 3));
+    try {
+      await _flutterTts.setLanguage('zh-CN');
+      await _flutterTts.setSpeechRate(0.8);
+      await _flutterTts.setVolume(1.0);
 
-    setState(() => _isSpeaking = false);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('语音播报完成')),
-      );
+      _flutterTts.setCompletionHandler(() {
+        setState(() => _isSpeaking = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('语音播报完成')),
+          );
+        }
+      });
+
+      await _flutterTts.speak(_lastResponse);
+    } catch (e) {
+      debugPrint('语音播报失败: $e');
+      setState(() => _isSpeaking = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('语音播报失败，请检查设备语音设置')),
+        );
+      }
     }
+  }
+
+  void _stopSpeaking() async {
+    await _flutterTts.stop();
+    setState(() => _isSpeaking = false);
   }
 
   void _copyToClipboard() {
@@ -133,14 +157,7 @@ class _VoiceInteractionScreenState extends State<VoiceInteractionScreen>
       ),
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFE8F5E9),
-              Color(0xFFFFFFFF),
-            ],
-          ),
+          gradient: AppColors.backgroundGradient,
         ),
         child: Column(
           children: [
@@ -269,7 +286,7 @@ class _VoiceInteractionScreenState extends State<VoiceInteractionScreen>
                               children: [
                                 Expanded(
                                   child: ElevatedButton.icon(
-                                    onPressed: _speakResponse,
+                                    onPressed: _isSpeaking ? _stopSpeaking : _speakResponse,
                                     icon: Icon(_isSpeaking ? Icons.stop : Icons.volume_up, size: isElderMode ? 24 : 20),
                                     label: Text(_isSpeaking ? '停止播报' : '语音播报', style: TextStyle(fontSize: isElderMode ? 18 : 14)),
                                     style: ElevatedButton.styleFrom(

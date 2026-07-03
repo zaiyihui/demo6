@@ -52,7 +52,7 @@ class HealthManagementCard extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
                         '${surgeryProvider.records.length} 条手术记录',
                         style: TextStyle(
@@ -273,7 +273,7 @@ class HealthManagementScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Icon(Icons.add),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Text(label),
           ],
         ),
@@ -359,7 +359,7 @@ class HealthManagementScreen extends StatelessWidget {
                     children: [
                       Text(
                         _formatDate(progress.recordDate),
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(width: 8),
                       Container(
@@ -570,7 +570,7 @@ class _SurgeryRecordCard extends StatelessWidget {
                     ),
                     child: Text(
                       record.typeName,
-                      style: TextStyle(fontSize: 12),
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
                 ],
@@ -579,7 +579,7 @@ class _SurgeryRecordCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(Icons.local_hospital, size: 16, color: Colors.grey[500]),
-                  SizedBox(width: 4),
+                  const SizedBox(width: 4),
                   Text(
                     record.hospital,
                     style: TextStyle(fontSize: isElderMode ? 14 : 12, color: Colors.grey[600]),
@@ -590,7 +590,7 @@ class _SurgeryRecordCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(Icons.calendar_today, size: 16, color: Colors.grey[500]),
-                  SizedBox(width: 4),
+                  const SizedBox(width: 4),
                   Text(
                     '手术日期: ${record.surgeryDate.month}/${record.surgeryDate.day}/${record.surgeryDate.year}',
                     style: TextStyle(fontSize: isElderMode ? 14 : 12, color: Colors.grey[600]),
@@ -1347,7 +1347,7 @@ class RecoveryPlanScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Icon(Icons.timer),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Text(
                         '预计恢复周期: ${milestones.last.daysAfterSurgery}天',
                         style: TextStyle(fontSize: isElderMode ? 16 : 14),

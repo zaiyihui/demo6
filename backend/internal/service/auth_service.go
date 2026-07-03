@@ -95,8 +95,9 @@ type LoginRequest struct {
 
 // LoginResponse 登录响应
 type LoginResponse struct {
-	Token string              `json:"token"`
-	User  *model.UserResponse `json:"user"`
+	Token        string              `json:"token"`
+	RefreshToken string              `json:"refresh_token"`
+	User         *model.UserResponse `json:"user"`
 }
 
 // Login 手机号验证码登录
@@ -130,12 +131,19 @@ func (s *AuthService) Login(req *LoginRequest) (*LoginResponse, error) {
 		return nil, fmt.Errorf("生成Token失败: %w", err)
 	}
 
+	// 生成刷新Token
+	refreshToken, err := utils.GenerateRefreshToken(user.ID, s.cfg.JWTSecret, s.cfg.RefreshTokenExpireHours)
+	if err != nil {
+		return nil, fmt.Errorf("生成刷新Token失败: %w", err)
+	}
+
 	// 删除已使用的验证码
 	s.smsRepo.DeleteByPhone(req.Phone)
 
 	return &LoginResponse{
-		Token: token,
-		User:  user.ToResponse(),
+		Token:        token,
+		RefreshToken: refreshToken,
+		User:         user.ToResponse(),
 	}, nil
 }
 
@@ -223,9 +231,15 @@ func (s *AuthService) Register(req *RegisterRequest) (*LoginResponse, error) {
 		return nil, fmt.Errorf("生成Token失败: %w", err)
 	}
 
+	refreshToken, err := utils.GenerateRefreshToken(user.ID, s.cfg.JWTSecret, s.cfg.RefreshTokenExpireHours)
+	if err != nil {
+		return nil, fmt.Errorf("生成刷新Token失败: %w", err)
+	}
+
 	return &LoginResponse{
-		Token: token,
-		User:  user.ToResponse(),
+		Token:        token,
+		RefreshToken: refreshToken,
+		User:         user.ToResponse(),
 	}, nil
 }
 
@@ -263,9 +277,54 @@ func (s *AuthService) PasswordLogin(req *PasswordLoginRequest) (*LoginResponse, 
 		return nil, fmt.Errorf("生成Token失败: %w", err)
 	}
 
+	refreshToken, err := utils.GenerateRefreshToken(user.ID, s.cfg.JWTSecret, s.cfg.RefreshTokenExpireHours)
+	if err != nil {
+		return nil, fmt.Errorf("生成刷新Token失败: %w", err)
+	}
+
 	return &LoginResponse{
-		Token: token,
-		User:  user.ToResponse(),
+		Token:        token,
+		RefreshToken: refreshToken,
+		User:         user.ToResponse(),
+	}, nil
+}
+
+// RefreshTokenRequest 刷新Token请求
+type RefreshTokenRequest struct {
+	RefreshToken string `json:"refresh_token" binding:"required"`
+}
+
+// RefreshTokenResponse 刷新Token响应
+type RefreshTokenResponse struct {
+	Token        string `json:"token"`
+	RefreshToken string `json:"refresh_token"`
+}
+
+// RefreshToken 刷新Token
+func (s *AuthService) RefreshToken(req *RefreshTokenRequest) (*RefreshTokenResponse, error) {
+	claims, err := utils.ParseRefreshToken(req.RefreshToken, s.cfg.JWTSecret)
+	if err != nil {
+		return nil, errors.New("无效的刷新Token")
+	}
+
+	user, err := s.userRepo.GetByID(claims.UserID)
+	if err != nil {
+		return nil, errors.New("用户不存在")
+	}
+
+	token, err := utils.GenerateToken(user.ID, getPhoneString(user.Phone), s.cfg.JWTSecret, s.cfg.JWTExpireHours)
+	if err != nil {
+		return nil, fmt.Errorf("生成Token失败: %w", err)
+	}
+
+	refreshToken, err := utils.GenerateRefreshToken(user.ID, s.cfg.JWTSecret, s.cfg.RefreshTokenExpireHours)
+	if err != nil {
+		return nil, fmt.Errorf("生成刷新Token失败: %w", err)
+	}
+
+	return &RefreshTokenResponse{
+		Token:        token,
+		RefreshToken: refreshToken,
 	}, nil
 }
 

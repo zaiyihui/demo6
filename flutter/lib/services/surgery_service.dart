@@ -37,7 +37,7 @@ class SurgeryService {
     try {
       final res = await _api.post(ApiConstants.surgeryList, data: record.toJson());
       if (res.data['code'] == 0) {
-        return res.data['data']?['id'] ?? null;
+        return res.data['data']?['id'];
       }
       return null;
     } catch (e) {

@@ -5,6 +5,29 @@ enum MedicationUsageType {
   topical,  // 外用
 }
 
+/// 治疗阶段
+enum TreatmentPhase {
+  preoperative,  // 术前准备
+  postoperative, // 术后恢复
+  rehabilitation, // 康复训练
+  maintenance,   // 维持治疗
+}
+
+extension TreatmentPhaseExtension on TreatmentPhase {
+  String get name {
+    switch (this) {
+      case TreatmentPhase.preoperative:
+        return '术前准备';
+      case TreatmentPhase.postoperative:
+        return '术后恢复';
+      case TreatmentPhase.rehabilitation:
+        return '康复训练';
+      case TreatmentPhase.maintenance:
+        return '维持治疗';
+    }
+  }
+}
+
 /// 药品模型
 class Medication {
   final int id;
@@ -16,6 +39,7 @@ class Medication {
   final List<String> reminderTimes;
   final String? videoUrl;
   final bool hasVideo;
+  final TreatmentPhase treatmentPhase;
   final DateTime startDate;
   final DateTime endDate;
 
@@ -29,6 +53,7 @@ class Medication {
     required this.reminderTimes,
     this.videoUrl,
     required this.hasVideo,
+    required this.treatmentPhase,
     required this.startDate,
     required this.endDate,
   });
@@ -47,6 +72,7 @@ class Medication {
           [],
       videoUrl: json['video_url'],
       hasVideo: json['has_video'] ?? false,
+      treatmentPhase: _parseTreatmentPhase(json['treatment_phase']),
       startDate: json['start_date'] != null
           ? DateTime.parse(json['start_date'])
           : DateTime.now(),
@@ -69,6 +95,21 @@ class Medication {
     }
   }
 
+  static TreatmentPhase _parseTreatmentPhase(int? phase) {
+    switch (phase) {
+      case 1:
+        return TreatmentPhase.preoperative;
+      case 2:
+        return TreatmentPhase.postoperative;
+      case 3:
+        return TreatmentPhase.rehabilitation;
+      case 4:
+        return TreatmentPhase.maintenance;
+      default:
+        return TreatmentPhase.postoperative;
+    }
+  }
+
   String get usageTypeName {
     switch (usageType) {
       case MedicationUsageType.oral:
@@ -88,6 +129,7 @@ class Medication {
       'frequency': frequency,
       'reminder_times': reminderTimes,
       'video_url': videoUrl,
+      'treatment_phase': treatmentPhase.index + 1,
       'start_date': startDate.toIso8601String().split('T')[0],
       'end_date': endDate.toIso8601String().split('T')[0],
     };

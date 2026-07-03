@@ -2,21 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/mode_provider.dart';
-import '../../providers/medication_provider.dart';
+import '../../providers/dashboard_provider.dart';
 import '../../providers/task_provider.dart';
-import '../../providers/medical_provider.dart';
-import '../../providers/surgery_provider.dart';
 import '../../providers/recovery_provider.dart';
 import '../../models/task.dart';
+import '../../config/theme.dart';
 import '../record/record_screen.dart';
-import '../profile/patient_archive_screen.dart';
 import '../profile/profile_screen.dart';
+import '../voice/voice_interaction_screen.dart';
 import '../../widgets/effects/liquid_glass.dart';
-import '../../widgets/dialogs/quick_record_dialog.dart';
-import '../symptom/add_symptom_screen.dart';
-import '../medication/add_medication_screen.dart';
-import '../diet/add_diet_screen.dart';
-import '../task/add_task_screen.dart';
+import '../../widgets/skeleton/skeleton_loader.dart';
+import '../../widgets/empty_state.dart';
+import '../../utils/error_handler.dart';
+import '../../services/taboo_service.dart';
+
+Color _withAlpha(Color color, double alpha) {
+  return Color.fromRGBO(
+    (color.red * 255.0).round().clamp(0, 255),
+    (color.green * 255.0).round().clamp(0, 255),
+    (color.blue * 255.0).round().clamp(0, 255),
+    alpha,
+  );
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -27,6 +34,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -35,37 +43,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadData() async {
-    context.read<MedicalProvider>().loadProgress();
-    context.read<MedicationProvider>().loadTodayMedications();
-    context.read<TaskProvider>().loadTasks();
-    context.read<SurgeryProvider>().loadRecords();
-    context.read<RecoveryProvider>().loadUserProgress();
-  }
-
-  /// 显示快速记录弹窗
-  void _showQuickRecord(BuildContext context, bool isElderMode) {
-    QuickRecordDialog.show(
-      context,
-      isElderMode: isElderMode,
-      onTypeSelected: (type) {
-        Widget targetScreen;
-        switch (type) {
-          case QuickRecordType.symptom:
-            targetScreen = const AddSymptomScreen();
-            break;
-          case QuickRecordType.medication:
-            targetScreen = const AddMedicationScreen();
-            break;
-          case QuickRecordType.diet:
-            targetScreen = const AddDietScreen();
-            break;
-          case QuickRecordType.task:
-            targetScreen = const AddTaskScreen();
-            break;
-        }
-        Navigator.push(context, MaterialPageRoute(builder: (_) => targetScreen));
-      },
-    );
+    setState(() => _isLoading = true);
+    try {
+      await context.read<DashboardProvider>().loadDashboard();
+      await context.read<TaskProvider>().loadTasks();
+      await context.read<RecoveryProvider>().loadUserProgress();
+    } catch (e) {
+      debugPrint('加载仪表盘数据失败: $e');
+    }
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -74,19 +62,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final isElderMode = modeProvider.isElderMode;
 
     return Scaffold(
-      extendBody: true,
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFE8F5E9),
-              Color(0xFFF3E5F5),
-              Color(0xFFFFF8E1),
-            ],
-            stops: [0.0, 0.5, 1.0],
-          ),
+          gradient: AppColors.backgroundGradient,
         ),
         child: IndexedStack(
           index: _currentIndex,
@@ -94,59 +72,87 @@ class _HomeScreenState extends State<HomeScreen> {
             _HomeContent(
               onRefresh: _loadData,
               isElderMode: isElderMode,
+              isLoading: _isLoading,
             ),
             const RecordScreen(),
-            const PatientArchiveScreen(),
             const ProfileScreen(),
           ],
         ),
       ),
-      bottomNavigationBar: LiquidGlass(
-        borderRadius: 24,
-        blur: isElderMode ? 0 : 20,
-        padding: EdgeInsets.zero,
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        backgroundColor: isElderMode ? Colors.white : const Color.fromRGBO(255, 255, 255, 0.8),
-        isElderMode: isElderMode,
-        child: NavigationBar(
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (index) {
-            setState(() => _currentIndex = index);
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: '首页',
+      bottomNavigationBar: isElderMode
+        ? Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: _withAlpha(AppColors.textHint, 0.3),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-            NavigationDestination(
-              icon: Icon(Icons.note_alt_outlined),
-              selectedIcon: Icon(Icons.note_alt),
-              label: '记录',
+            child: NavigationBar(
+              height: 80,
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) {
+                setState(() => _currentIndex = index);
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: '首页',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.note_alt_outlined),
+                  selectedIcon: Icon(Icons.note_alt),
+                  label: '记录',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outlined),
+                  selectedIcon: Icon(Icons.person),
+                  label: '我的',
+                ),
+              ],
             ),
-            NavigationDestination(
-              icon: Icon(Icons.folder_special_outlined),
-              selectedIcon: Icon(Icons.folder_special),
-              label: '档案',
+          )
+        : LiquidGlass(
+            borderRadius: 24,
+            blur: 20,
+            padding: EdgeInsets.zero,
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            backgroundColor: AppColors.glassWhiteStrong,
+            isElderMode: false,
+            child: NavigationBar(
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) {
+                setState(() => _currentIndex = index);
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: '首页',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.note_alt_outlined),
+                  selectedIcon: Icon(Icons.note_alt),
+                  label: '记录',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outlined),
+                  selectedIcon: Icon(Icons.person),
+                  label: '我的',
+                ),
+              ],
             ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outlined),
-              selectedIcon: Icon(Icons.person),
-              label: '我的',
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: _currentIndex == 0
-          ? FloatingActionButton.extended(
-              onPressed: () => _showQuickRecord(context, isElderMode),
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              icon: const Icon(Icons.add, color: Colors.white),
-              label: const Text('快速记录', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-            )
-          : null,
+          ),
     );
   }
 }
@@ -154,17 +160,24 @@ class _HomeScreenState extends State<HomeScreen> {
 class _HomeContent extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final bool isElderMode;
+  final bool isLoading;
 
   const _HomeContent({
     required this.onRefresh,
     required this.isElderMode,
+    this.isLoading = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final medicationProvider = context.watch<MedicationProvider>();
+    final dashboardProvider = context.watch<DashboardProvider>();
     final taskProvider = context.watch<TaskProvider>();
+    final recoveryProvider = context.watch<RecoveryProvider>();
     final userProvider = context.watch<UserProvider>();
+
+    if (isLoading) {
+      return HomeSkeleton(isElderMode: isElderMode);
+    }
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -173,8 +186,9 @@ class _HomeContent extends StatelessWidget {
           SliverAppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
-            floating: true,
-            snap: true,
+            pinned: true,
+            floating: false,
+            snap: false,
             title: Text(
               '你好, ${userProvider.user?.nickname ?? '用户'}',
               style: TextStyle(fontSize: isElderMode ? 20 : 18),
@@ -192,6 +206,7 @@ class _HomeContent extends StatelessWidget {
             padding: EdgeInsets.all(isElderMode ? 20 : 16),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
+
                 LiquidGlassCard(
                   isElderMode: isElderMode,
                   child: Column(
@@ -211,8 +226,8 @@ class _HomeContent extends StatelessWidget {
                             child: _StatCard(
                               icon: Icons.medication,
                               label: '今日用药',
-                              value: '${medicationProvider.todayMedications.length} 次',
-                              color: Colors.pink,
+                              value: '${dashboardProvider.medicationTotalCount} 次',
+                              color: AppColors.medicationPink,
                               isElderMode: isElderMode,
                             ),
                           ),
@@ -222,7 +237,7 @@ class _HomeContent extends StatelessWidget {
                               icon: Icons.check_circle,
                               label: '待办任务',
                               value: '${taskProvider.tasks.length} 项',
-                              color: Colors.blue,
+                              color: AppColors.taskBlue,
                               isElderMode: isElderMode,
                             ),
                           ),
@@ -248,63 +263,62 @@ class _HomeContent extends StatelessWidget {
                           ),
                           const Spacer(),
                           Text(
-                            '术后第 30 天',
-                            style: TextStyle(fontSize: isElderMode ? 16 : 14, color: Colors.grey[600]),
+                            _getPostoperativeDays(dashboardProvider),
+                            style: TextStyle(fontSize: isElderMode ? 16 : 14, color: AppColors.textSecondary),
                           ),
                         ],
                       ),
                       SizedBox(height: isElderMode ? 16 : 12),
                       _ProgressBar(
                         context: context,
-                        progress: 65,
+                        progress: _calculateRecoveryProgress(dashboardProvider),
                         isElderMode: isElderMode,
                       ),
                       SizedBox(height: isElderMode ? 16 : 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _ProgressItem(label: '伤口愈合', value: '良好', isElderMode: isElderMode),
-                          _ProgressItem(label: '活动能力', value: '恢复中', isElderMode: isElderMode),
-                          _ProgressItem(label: '精神状态', value: '良好', isElderMode: isElderMode),
-                        ],
-                      ),
+                      _buildProgressDetails(recoveryProvider, isElderMode),
                     ],
                   ),
                 ),
                 SizedBox(height: isElderMode ? 24 : 16),
-                Text(
-                  '今日任务',
-                  style: TextStyle(
-                    fontSize: isElderMode ? 20 : 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      '今日任务',
+                      style: TextStyle(
+                        fontSize: isElderMode ? 20 : 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (taskProvider.tasks.isNotEmpty)
+                      TextButton(
+                        onPressed: () {
+                          // 跳转到记录页面
+                        },
+                        child: Text(
+                          '查看全部',
+                          style: TextStyle(fontSize: isElderMode ? 16 : 13),
+                        ),
+                      ),
+                  ],
                 ),
                 SizedBox(height: isElderMode ? 12 : 8),
                 LiquidGlassCard(
                   isElderMode: isElderMode,
                   child: taskProvider.tasks.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(isElderMode ? 24 : 16),
-                            child: Column(
-                              children: [
-                                Icon(Icons.checklist, size: isElderMode ? 48 : 36, color: Colors.grey[400]),
-                                SizedBox(height: isElderMode ? 12 : 8),
-                                Text(
-                                  '暂无待办任务',
-                                  style: TextStyle(fontSize: isElderMode ? 16 : 14, color: Colors.grey[600]),
-                                ),
-                              ],
-                            ),
-                          ),
+                      ? TaskEmptyState(
+                          isElderMode: isElderMode,
+                          onAddTask: () => Navigator.pushNamed(context, '/record'),
                         )
                       : Column(
-                          children: taskProvider.tasks.take(3).map((task) {
+                          children: taskProvider.tasks.take(5).map((task) {
                             return _TaskItem(
+                              taskId: task.id,
                               title: task.title,
                               time: task.dueTime,
                               isCompleted: task.status == TaskStatus.completed,
                               isElderMode: isElderMode,
+                              taskProvider: taskProvider,
                             );
                           }).toList(),
                         ),
@@ -318,44 +332,70 @@ class _HomeContent extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: isElderMode ? 12 : 8),
-                // 快捷服务入口 - 横向滚动卡片
-                SizedBox(
-                  height: isElderMode ? 120 : 100,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _QuickServiceCard(
-                        icon: Icons.block,
-                        title: '禁忌查询',
-                        subtitle: '术后注意事项',
-                        color: Colors.orange,
-                        onTap: () => _showTabooInfo(context),
-                        isElderMode: isElderMode,
+                GridView.count(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisCount: 3,
+                  childAspectRatio: isElderMode ? 0.85 : 0.9,
+                  crossAxisSpacing: isElderMode ? 16 : 12,
+                  mainAxisSpacing: isElderMode ? 16 : 12,
+                  children: [
+                    _QuickServiceCard(
+                      icon: Icons.mic,
+                      title: '语音助手',
+                      subtitle: '语音对话',
+                      color: Colors.blue,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const VoiceInteractionScreen()),
                       ),
-                      SizedBox(width: isElderMode ? 16 : 12),
-                      _QuickServiceCard(
-                        icon: Icons.medical_services,
-                        title: '并发症自查',
-                        subtitle: '早期预警',
-                        color: Colors.red,
-                        onTap: () => _showComplicationCheck(context),
-                        isElderMode: isElderMode,
-                      ),
-                      SizedBox(width: isElderMode ? 16 : 12),
-                      _QuickServiceCard(
-                        icon: Icons.file_open,
-                        title: '病历管理',
-                        subtitle: '上传查询',
-                        color: Colors.teal,
-                        onTap: () {
-                          Navigator.pushNamed(context, '/archive');
-                        },
-                        isElderMode: isElderMode,
-                      ),
-                    ],
-                  ),
+                      isElderMode: isElderMode,
+                    ),
+                    _QuickServiceCard(
+                      icon: Icons.block,
+                      title: '禁忌查询',
+                      subtitle: '术后注意事项',
+                      color: AppColors.tabooOrange,
+                      onTap: () => _showTabooInfo(context),
+                      isElderMode: isElderMode,
+                    ),
+                    _QuickServiceCard(
+                      icon: Icons.file_open,
+                      title: '病历管理',
+                      subtitle: '上传查询',
+                      color: AppColors.archiveTeal,
+                      onTap: () => Navigator.pushNamed(context, '/archive'),
+                      isElderMode: isElderMode,
+                    ),
+                    _QuickServiceCard(
+                      icon: Icons.restaurant,
+                      title: '饮食指南',
+                      subtitle: '术后饮食建议',
+                      color: Colors.green,
+                      onTap: () {
+                        Navigator.pushNamed(context, '/record');
+                      },
+                      isElderMode: isElderMode,
+                    ),
+                    _QuickServiceCard(
+                      icon: Icons.medication,
+                      title: '用药管理',
+                      subtitle: '药品提醒',
+                      color: AppColors.medicationPink,
+                      onTap: () => Navigator.pushNamed(context, '/medications'),
+                      isElderMode: isElderMode,
+                    ),
+                    _QuickServiceCard(
+                      icon: Icons.family_restroom,
+                      title: '家人共享',
+                      subtitle: '进度查看',
+                      color: Colors.purple,
+                      onTap: () => Navigator.pushNamed(context, '/family'),
+                      isElderMode: isElderMode,
+                    ),
+                  ],
                 ),
-                SizedBox(height: isElderMode ? 40 : 80),
+                SizedBox(height: MediaQuery.of(context).padding.bottom + 80),
               ]),
             ),
           ),
@@ -383,7 +423,7 @@ class _HomeContent extends StatelessWidget {
           SizedBox(height: isElderMode ? 8 : 6),
           Text(value, style: TextStyle(fontSize: isElderMode ? 20 : 16, fontWeight: FontWeight.bold, color: color)),
           SizedBox(height: isElderMode ? 4 : 2),
-          Text(label, style: TextStyle(fontSize: isElderMode ? 14 : 12, color: Colors.grey[600])),
+          Text(label, style: TextStyle(fontSize: isElderMode ? 14 : 12, color: AppColors.textSecondary)),
         ],
       ),
     );
@@ -394,7 +434,7 @@ class _HomeContent extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text('总体进度', style: TextStyle(fontSize: isElderMode ? 16 : 14, color: Colors.grey[600])),
+            Text('总体进度', style: TextStyle(fontSize: isElderMode ? 16 : 14, color: AppColors.textSecondary)),
             const Spacer(),
             Text('$progress%', style: TextStyle(fontSize: isElderMode ? 16 : 14, fontWeight: FontWeight.bold)),
           ],
@@ -402,7 +442,7 @@ class _HomeContent extends StatelessWidget {
         SizedBox(height: isElderMode ? 8 : 6),
         LinearProgressIndicator(
           value: progress / 100,
-          backgroundColor: Colors.grey[200],
+          backgroundColor: AppColors.backgroundOverlay,
           valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
           borderRadius: BorderRadius.circular(isElderMode ? 12 : 8),
           minHeight: isElderMode ? 12 : 8,
@@ -421,72 +461,91 @@ class _HomeContent extends StatelessWidget {
     );
   }
 
+  String _getPostoperativeDays(DashboardProvider dashboardProvider) {
+    if (dashboardProvider.progress != null && dashboardProvider.progress!.completedDays > 0) {
+      return '术后第 ${dashboardProvider.progress!.completedDays} 天';
+    }
+    return '术后第 0 天';
+  }
+
+  int _calculateRecoveryProgress(DashboardProvider dashboardProvider) {
+    if (dashboardProvider.progress != null) {
+      return (dashboardProvider.progress!.percentage).round();
+    }
+    return 0;
+  }
+
+  Widget _buildProgressDetails(RecoveryProvider recoveryProvider, bool isElderMode) {
+    String woundHealing = '评估中';
+    String activityAbility = '评估中';
+    String mentalState = '评估中';
+
+    if (recoveryProvider.currentProgress != null) {
+      final progress = recoveryProvider.currentProgress!;
+      woundHealing = progress.currentPhase ?? '评估中';
+      activityAbility = progress.currentPhase ?? '评估中';
+      mentalState = '良好';
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
+      children: [
+        _ProgressItem(label: '伤口愈合', value: woundHealing, isElderMode: isElderMode),
+        _ProgressItem(label: '活动能力', value: activityAbility, isElderMode: isElderMode),
+        _ProgressItem(label: '精神状态', value: mentalState, isElderMode: isElderMode),
+      ],
+    );
+  }
+
   Widget _TaskItem({
+    required int taskId,
     required String title,
     required String time,
     required bool isCompleted,
     required bool isElderMode,
+    required TaskProvider taskProvider,
   }) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: isElderMode ? 12 : 8),
-      child: Row(
-        children: [
-          Checkbox(value: isCompleted, onChanged: (val) {}, activeColor: const Color(0xFF4CAF50)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: TextStyle(
-                        fontSize: isElderMode ? 18 : 14, decoration: isCompleted ? TextDecoration.lineThrough : null)),
-                SizedBox(height: 2),
-                Text(time, style: TextStyle(fontSize: isElderMode ? 14 : 12, color: Colors.grey[500])),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _ModuleCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required VoidCallback onTap,
-    required bool isElderMode,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.all(isElderMode ? 20 : 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(isElderMode ? 20 : 16),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 2)),
-          ],
-        ),
-        child: Column(
+    return Semantics(
+      label: '任务：$title，状态：${isCompleted ? '已完成' : '未完成'}，截止时间：$time',
+      hint: '点击复选框完成任务',
+      checked: isCompleted,
+      onTapHint: '完成任务',
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: isElderMode ? 12 : 8),
+        child: Row(
           children: [
-            Container(
-              padding: EdgeInsets.all(isElderMode ? 12 : 10),
-              decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(isElderMode ? 16 : 12)),
-              child: Icon(icon, size: isElderMode ? 36 : 28, color: color),
+            Semantics(
+              label: isCompleted ? '已完成复选框' : '未完成复选框',
+              checked: isCompleted,
+              child: Checkbox(
+                value: isCompleted,
+                onChanged: (val) async {
+                  if (val != null && val) {
+                    await taskProvider.completeTask(taskId);
+                  }
+                },
+                activeColor: AppColors.primaryGreen,
+              ),
             ),
-            SizedBox(height: isElderMode ? 12 : 8),
-            Text(title, style: TextStyle(fontSize: isElderMode ? 18 : 14, fontWeight: FontWeight.bold)),
-            SizedBox(height: 2),
-            Text(subtitle, style: TextStyle(fontSize: isElderMode ? 14 : 12, color: Colors.grey[500])),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: isElderMode ? 18 : 14,
+                          decoration: isCompleted ? TextDecoration.lineThrough : null)),
+                  const SizedBox(height: 2),
+                  Text(time, style: TextStyle(fontSize: isElderMode ? 14 : 12, color: AppColors.textHint)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  /// 快捷服务卡片 - 横向布局
   Widget _QuickServiceCard({
     required IconData icon,
     required String title,
@@ -495,52 +554,13 @@ class _HomeContent extends StatelessWidget {
     required VoidCallback onTap,
     required bool isElderMode,
   }) {
-    return GestureDetector(
+    return _QuickServiceCardWidget(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      color: color,
       onTap: onTap,
-      child: Container(
-        width: isElderMode ? 140 : 120,
-        padding: EdgeInsets.all(isElderMode ? 16 : 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 2)),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: EdgeInsets.all(isElderMode ? 10 : 8),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(isElderMode ? 12 : 8),
-              ),
-              child: Icon(icon, size: isElderMode ? 28 : 24, color: color),
-            ),
-            SizedBox(height: isElderMode ? 10 : 8),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: isElderMode ? 16 : 14,
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: isElderMode ? 12 : 10,
-                color: Colors.grey[500],
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
+      isElderMode: isElderMode,
     );
   }
 
@@ -559,32 +579,40 @@ class _HomeContent extends StatelessWidget {
               title: const Text('长辈模式'),
               subtitle: const Text('大字体、高对比度、简化界面'),
               onTap: () async {
-                Navigator.pop(dialogContext);
-                if (!modeProvider.isElderMode) {
-                  final success = await modeProvider.toggleMode();
-                  if (dialogContext.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(success ? '已切换到长辈模式' : '切换失败，请重试')),
-                    );
+                  Navigator.pop(dialogContext);
+                  if (!modeProvider.isElderMode) {
+                    final success = await modeProvider.toggleMode();
+                    if (dialogContext.mounted) {
+                      if (success) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('已切换到长辈模式')),
+                        );
+                      } else {
+                        showErrorToast(context, AppError.fromType(ErrorType.business, message: '切换失败，请重试'));
+                      }
+                    }
                   }
-                }
-              },
+                },
             ),
             ListTile(
               leading: Icon(!modeProvider.isElderMode ? Icons.check_circle : Icons.circle_outlined),
               title: const Text('标准模式'),
               subtitle: const Text('完整功能、常规字体'),
               onTap: () async {
-                Navigator.pop(dialogContext);
-                if (modeProvider.isElderMode) {
-                  final success = await modeProvider.toggleMode();
-                  if (dialogContext.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(success ? '已切换到标准模式' : '切换失败，请重试')),
-                    );
+                  Navigator.pop(dialogContext);
+                  if (modeProvider.isElderMode) {
+                    final success = await modeProvider.toggleMode();
+                    if (dialogContext.mounted) {
+                      if (success) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('已切换到标准模式')),
+                        );
+                      } else {
+                        showErrorToast(context, AppError.fromType(ErrorType.business, message: '切换失败，请重试'));
+                      }
+                    }
                   }
-                }
-              },
+                },
             ),
           ],
         ),
@@ -597,48 +625,288 @@ class _HomeContent extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('饮食禁忌', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            _TabooSection(title: '辛辣刺激', items: ['辣椒', '花椒', '芥末', '生姜']),
-            const SizedBox(height: 16),
-            _TabooSection(title: '生冷食物', items: ['冰淇淋', '冷饮', '生鱼片', '凉菜']),
-            const SizedBox(height: 16),
-            _TabooSection(title: '油腻食物', items: ['炸鸡', '肥肉', '薯条', '奶油']),
-          ],
-        ),
+      builder: (context) => FutureBuilder<TabooResult>(
+        future: TabooService.getTaboosFromMedicalRecord(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          
+          final result = snapshot.data ?? TabooService.getDefaultTabooResult();
+          
+          return Container(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Text('饮食禁忌', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    const SizedBox(width: 8),
+                    if (result.isDynamic)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.green[100],
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Text('根据您的医嘱', style: TextStyle(fontSize: 12, color: AppColors.primaryGreenDark)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text('数据来源: ${result.source}', style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                const SizedBox(height: 16),
+                
+                if (result.specificItems.isNotEmpty) ...[
+                  _TabooSection(
+                    title: '医嘱特别提醒',
+                    items: result.specificItems,
+                    color: Colors.red[700],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                
+                for (final category in result.categories)
+                  _TabooSection(
+                    title: '${category.icon} ${category.name}',
+                    items: TabooService.getItemsForCategory(category.name),
+                    color: category.color,
+                    description: category.description,
+                  ),
+                
+                if (result.exerciseLimits.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _TabooSection(
+                    title: '运动限制',
+                    items: result.exerciseLimits,
+                    color: Colors.blue[700],
+                  ),
+                ],
+                
+                if (result.advices.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text('医生建议', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.green[700])),
+                  const SizedBox(height: 8),
+                  ...result.advices.map((advice) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Icon(Icons.check, color: Colors.green[600], size: 16),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(advice.content)),
+                      ],
+                    ),
+                  )),
+                ],
+              ],
+            ),
+          );
+        },
       ),
     );
-  }
-
-  void _showComplicationCheck(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('并发症自查功能开发中')));
   }
 }
 
 class _TabooSection extends StatelessWidget {
   final String title;
   final List<String> items;
+  final Color? color;
+  final String? description;
 
-  const _TabooSection({required this.title, required this.items});
+  const _TabooSection({required this.title, required this.items, this.color, this.description});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.red[700])),
+        Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color ?? Colors.red[700])),
+        if (description != null) ...[
+          const SizedBox(height: 4),
+          Text(description!, style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+        ],
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           children: items.map((item) => Chip(label: Text(item))).toList(),
         ),
       ],
+    );
+  }
+}
+
+/// 快捷服务卡片 - 带玻璃态效果和交互反馈
+class _QuickServiceCardWidget extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final VoidCallback onTap;
+  final bool isElderMode;
+
+  const _QuickServiceCardWidget({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.onTap,
+    required this.isElderMode,
+  });
+
+  @override
+  State<_QuickServiceCardWidget> createState() => _QuickServiceCardWidgetState();
+}
+
+class _QuickServiceCardWidgetState extends State<_QuickServiceCardWidget> {
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.isElderMode) {
+      return Semantics(
+        label: '快捷服务：${widget.title}，${widget.subtitle}',
+        hint: '点击进入${widget.title}',
+        button: true,
+        onTapHint: '打开${widget.title}',
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _isHovered = true),
+          onExit: (_) => setState(() => _isHovered = false),
+          child: GestureDetector(
+            onTapDown: (_) => setState(() => _isPressed = true),
+            onTapUp: (_) {
+              setState(() => _isPressed = false);
+              widget.onTap();
+            },
+            onTapCancel: () => setState(() => _isPressed = false),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOutCubic,
+              width: 140,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: _isHovered ? 0.15 : 0.1),
+                    blurRadius: _isHovered ? 16 : 12,
+                    offset: Offset(0, _isPressed ? 2 : (_isHovered ? 6 : 4)),
+                  ),
+                ],
+                border: _isHovered ? Border.all(color: widget.color.withValues(alpha: 0.3), width: 2) : null,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: widget.color.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(widget.icon, size: 28, color: widget.color),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    widget.title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    widget.subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 标准模式 - 玻璃态效果
+    return Semantics(
+      label: '快捷服务：${widget.title}，${widget.subtitle}',
+      hint: '点击进入${widget.title}',
+      button: true,
+      onTapHint: '打开${widget.title}',
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
+        child: GestureDetector(
+          onTapDown: (_) => setState(() => _isPressed = true),
+          onTapUp: (_) {
+            setState(() => _isPressed = false);
+            widget.onTap();
+          },
+          onTapCancel: () => setState(() => _isPressed = false),
+          child: AnimatedScale(
+            scale: _isPressed ? 0.96 : (_isHovered ? 1.03 : 1.0),
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutCubic,
+            child: LiquidGlass(
+              borderRadius: 12,
+              blur: _isHovered ? 15.0 : 12.0,
+              padding: const EdgeInsets.all(12),
+              backgroundColor: _isHovered ? AppColors.glassWhiteStrong : AppColors.glassWhiteMedium,
+              borderColor: _isHovered ? widget.color.withValues(alpha: 0.3) : AppColors.glassBorderMedium,
+              elevation: _isHovered ? 8.0 : 4.0,
+              enableShimmer: _isHovered,
+              isElderMode: false,
+              child: SizedBox(
+                width: 120,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: widget.color.withValues(alpha: _isHovered ? 0.15 : 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(widget.icon, size: 24, color: widget.color),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      widget.title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.subtitle,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.textSecondary,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

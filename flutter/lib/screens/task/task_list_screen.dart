@@ -73,7 +73,9 @@ class _TaskListScreenState extends State<TaskListScreen>
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _addTask(context),
-        child: Icon(Icons.add, size: isElderMode ? 32 : 24),
+        mini: false,
+        elevation: isElderMode ? 8 : 6,
+        child: Icon(Icons.add, size: isElderMode ? 36 : 24),
       ),
     );
   }
@@ -273,6 +275,16 @@ class _TaskListItem extends StatelessWidget {
               // 操作菜单
               PopupMenuButton(
                 itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit, size: isElderMode ? 24 : 20),
+                        SizedBox(width: isElderMode ? 12 : 8),
+                        Text('编辑', style: TextStyle(fontSize: isElderMode ? 16 : 14)),
+                      ],
+                    ),
+                  ),
                   if (onComplete != null)
                     PopupMenuItem(
                       value: 'complete',
@@ -296,6 +308,7 @@ class _TaskListItem extends StatelessWidget {
                   ),
                 ],
                 onSelected: (value) {
+                  if (value == 'edit') _editTask(context);
                   if (value == 'complete') onComplete?.call();
                   if (value == 'delete') onDelete();
                 },
@@ -320,6 +333,13 @@ class _TaskListItem extends StatelessWidget {
     } else {
       return '${deadline.month}/${deadline.day} ${deadline.hour.toString().padLeft(2, '0')}:${deadline.minute.toString().padLeft(2, '0')}';
     }
+  }
+
+  void _editTask(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => AddTaskScreen(task: task)),
+    );
   }
 
   void _showTaskDetail(BuildContext context) {

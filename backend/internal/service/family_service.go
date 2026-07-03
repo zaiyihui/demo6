@@ -10,15 +10,17 @@ import (
 
 // FamilyService 亲友服务
 type FamilyService struct {
-	familyRepo *repository.FamilyRepository
-	userRepo   *repository.UserRepository
+	familyRepo   *repository.FamilyRepository
+	userRepo     *repository.UserRepository
+	progressRepo *repository.ProgressRepository
 }
 
 // NewFamilyService 创建亲友服务
-func NewFamilyService(familyRepo *repository.FamilyRepository, userRepo *repository.UserRepository) *FamilyService {
+func NewFamilyService(familyRepo *repository.FamilyRepository, userRepo *repository.UserRepository, progressRepo *repository.ProgressRepository) *FamilyService {
 	return &FamilyService{
-		familyRepo: familyRepo,
-		userRepo:   userRepo,
+		familyRepo:   familyRepo,
+		userRepo:     userRepo,
+		progressRepo: progressRepo,
 	}
 }
 
@@ -91,4 +93,26 @@ func (s *FamilyService) Remove(userID, bindingID int64) error {
 	}
 
 	return s.familyRepo.Delete(bindingID)
+}
+
+// GetFamilyProgress 获取家人的康复进度（验证绑定关系）
+func (s *FamilyService) GetFamilyProgress(userID, familyID int64) (*model.ProgressResponse, error) {
+	exists, err := s.familyRepo.IsExists(userID, familyID)
+	if err != nil {
+		return nil, fmt.Errorf("检查绑定关系失败: %w", err)
+	}
+	if !exists {
+		return nil, errors.New("无权查看此用户的康复进度")
+	}
+
+	progress, err := s.progressRepo.GetOrCreate(familyID)
+	if err != nil {
+		return nil, fmt.Errorf("获取康复进度失败: %w", err)
+	}
+
+	if progress.TotalDays > 0 {
+		progress.ProgressPercentage = float64(progress.CompletedDays) / float64(progress.TotalDays) * 100
+	}
+
+	return progress.ToResponse(), nil
 }

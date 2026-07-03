@@ -1,35 +1,46 @@
+import 'package:hive/hive.dart';
+
 /// 用户模式枚举
 enum UserMode {
-  standard, // 标准版
-  elder,    // 长辈模式
+  standard,
+  elder,
 }
 
 /// 用户类型枚举
 enum UserType {
-  normal, // 普通用户
-  test,   // 内测账号
-  demo,   // 公开内测账号
+  normal,
+  test,
+  demo,
 }
 
-/// 用户模型
-class User {
+@HiveType(typeId: 0)
+class User extends HiveObject {
+  @HiveField(0)
   final int id;
+  @HiveField(1)
   final String phone;
+  @HiveField(2)
   final String nickname;
+  @HiveField(3)
   final String? avatarUrl;
-  final UserMode mode;
-  final UserType type;
-  final DateTime createdAt;
+  @HiveField(4)
+  final int modeIndex;
+  @HiveField(5)
+  final int typeIndex;
+  @HiveField(6)
+  final String createdAt;
 
   User({
     required this.id,
     required this.phone,
     required this.nickname,
     this.avatarUrl,
-    required this.mode,
-    required this.type,
-    required this.createdAt,
-  });
+    required UserMode mode,
+    required UserType type,
+    required DateTime createdAt,
+  })  : modeIndex = mode.index,
+        typeIndex = type.index,
+        createdAt = createdAt.toIso8601String();
 
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
@@ -60,6 +71,10 @@ class User {
     return UserType.normal;
   }
 
+  UserMode get mode => UserMode.values[modeIndex];
+  UserType get type => UserType.values[typeIndex];
+  DateTime get createdAtDateTime => DateTime.parse(createdAt);
+
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -68,7 +83,7 @@ class User {
       'avatar_url': avatarUrl,
       'mode': mode == UserMode.elder ? 1 : 0,
       'type': type == UserType.test ? 1 : (type == UserType.demo ? 2 : 0),
-      'created_at': createdAt.toIso8601String(),
+      'created_at': createdAt,
     };
   }
 
@@ -88,7 +103,36 @@ class User {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       mode: mode ?? this.mode,
       type: type ?? this.type,
-      createdAt: createdAt ?? this.createdAt,
+      createdAt: createdAt ?? createdAtDateTime,
     );
   }
+}
+
+class UserAdapter extends TypeAdapter<User> {
+  @override
+  User read(BinaryReader reader) {
+    return User(
+      id: reader.read(),
+      phone: reader.read(),
+      nickname: reader.read(),
+      avatarUrl: reader.read(),
+      mode: UserMode.values[reader.read()],
+      type: UserType.values[reader.read()],
+      createdAt: DateTime.parse(reader.read()),
+    );
+  }
+
+  @override
+  void write(BinaryWriter writer, User obj) {
+    writer.write(obj.id);
+    writer.write(obj.phone);
+    writer.write(obj.nickname);
+    writer.write(obj.avatarUrl);
+    writer.write(obj.mode.index);
+    writer.write(obj.type.index);
+    writer.write(obj.createdAt);
+  }
+
+  @override
+  int get typeId => 0;
 }

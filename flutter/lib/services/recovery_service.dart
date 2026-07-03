@@ -3,41 +3,17 @@ import '../config/api_constants.dart';
 import '../models/recovery.dart';
 
 /// 康复进度服务
+/// 适配后端 /progress 接口
 class RecoveryService {
   final ApiService _api = ApiService();
 
-  /// 获取康复进度列表
-  Future<List<RecoveryProgress>> getList(int surgeryId) async {
+  /// 获取用户康复进度（适配后端 /progress 接口）
+  Future<RecoveryProgress?> getUserProgress() async {
     try {
-      final res = await _api.get('${ApiConstants.recoveryList}?surgery_id=$surgeryId');
+      final res = await _api.get(ApiConstants.progress);
       if (res.data['code'] == 0) {
-        return List.from(res.data['data']).map((e) => RecoveryProgress.fromJson(e)).toList();
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  /// 获取用户所有康复进度
-  Future<List<RecoveryProgress>> getUserProgress() async {
-    try {
-      final res = await _api.get(ApiConstants.recoveryList);
-      if (res.data['code'] == 0) {
-        return List.from(res.data['data']).map((e) => RecoveryProgress.fromJson(e)).toList();
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  /// 创建康复进度记录
-  Future<int?> create(RecoveryProgress progress) async {
-    try {
-      final res = await _api.post(ApiConstants.recoveryList, data: progress.toJson());
-      if (res.data['code'] == 0) {
-        return res.data['data']?['id'] ?? null;
+        final data = res.data['data'];
+        return RecoveryProgress.fromProgressResponse(data);
       }
       return null;
     } catch (e) {
@@ -45,20 +21,19 @@ class RecoveryService {
     }
   }
 
-  /// 更新康复进度记录
-  Future<bool> update(int id, Map<String, dynamic> data) async {
+  /// 更新康复进度（适配后端 /progress 接口）
+  Future<bool> updateProgress({
+    int? completedDays,
+    int? totalDays,
+    String? currentPhase,
+  }) async {
     try {
-      final res = await _api.put('${ApiConstants.recoveryList}/$id', data: data);
-      return res.data['code'] == 0;
-    } catch (e) {
-      return false;
-    }
-  }
+      final data = <String, dynamic>{};
+      if (completedDays != null) data['completed_days'] = completedDays;
+      if (totalDays != null) data['total_days'] = totalDays;
+      if (currentPhase != null) data['current_phase'] = currentPhase;
 
-  /// 删除康复进度记录
-  Future<bool> delete(int id) async {
-    try {
-      final res = await _api.delete('${ApiConstants.recoveryList}/$id');
+      final res = await _api.put(ApiConstants.progress, data: data);
       return res.data['code'] == 0;
     } catch (e) {
       return false;

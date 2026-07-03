@@ -13,6 +13,7 @@ class TaskProvider with ChangeNotifier {
   List<Task> get pendingTasks => _tasks.where((t) => t.status == TaskStatus.pending).toList();
   List<Task> get completedTasks => _tasks.where((t) => t.status == TaskStatus.completed).toList();
   int get totalTasks => _tasks.length;
+  int get pendingTaskCount => pendingTasks.length;
   bool get isLoading => _isLoading;
 
   /// 加载任务列表
@@ -23,7 +24,7 @@ class TaskProvider with ChangeNotifier {
     try {
       _tasks = await _service.getList();
     } catch (e) {
-      // 错误处理
+      debugPrint('加载任务列表失败: $e');
     }
 
     _isLoading = false;
@@ -64,5 +65,19 @@ class TaskProvider with ChangeNotifier {
       await loadTasks();
     }
     return success;
+  }
+
+  /// 获取今日用药任务数量
+  int getTodayMedicationTaskCount() {
+    return _tasks.where((task) {
+      return task.title.contains(RegExp(r'头孢|布洛芬|奥美拉唑|阿莫西林|塞来昔布|维生素|钙片|甲钴胺'));
+    }).length;
+  }
+
+  /// 获取今日用药提醒文本
+  String getMedicationReminderText() {
+    final count = getTodayMedicationTaskCount();
+    if (count == 0) return '';
+    return '今日$count次用药';
   }
 }

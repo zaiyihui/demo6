@@ -76,16 +76,14 @@ class _MedicalDetailScreenState extends State<MedicalDetailScreen> {
                     const SizedBox(height: 16),
 
                     // 饮食禁忌
-                    if (record.parsedResult!.dietTaboos.isNotEmpty)
-                      _buildDietCard(record.parsedResult!, isElderMode),
+                    if (record.parsedResult!.dietTaboos.isNotEmpty) _buildDietCard(record.parsedResult!, isElderMode),
 
                     // 运动限制
                     if (record.parsedResult!.exerciseLimit.isNotEmpty)
                       _buildExerciseCard(record.parsedResult!, isElderMode),
 
                     // 复查时间
-                    if (record.parsedResult!.recheckTime.isNotEmpty)
-                      _buildRecheckCard(record.parsedResult!),
+                    if (record.parsedResult!.recheckTime.isNotEmpty) _buildRecheckCard(record.parsedResult!),
                   ],
 
                   // 原图/原文
@@ -263,11 +261,11 @@ class _MedicalDetailScreenState extends State<MedicalDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            const Row(
               children: [
-                const Icon(Icons.restaurant, color: Colors.orange),
-                const SizedBox(width: 8),
-                const Text(
+                Icon(Icons.restaurant, color: Colors.orange),
+                SizedBox(width: 8),
+                Text(
                   '饮食禁忌',
                   style: TextStyle(
                     fontSize: 18,
@@ -305,11 +303,11 @@ class _MedicalDetailScreenState extends State<MedicalDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            const Row(
               children: [
-                const Icon(Icons.directions_run, color: Colors.blue),
-                const SizedBox(width: 8),
-                const Text(
+                Icon(Icons.directions_run, color: Colors.blue),
+                SizedBox(width: 8),
+                Text(
                   '运动限制',
                   style: TextStyle(
                     fontSize: 18,

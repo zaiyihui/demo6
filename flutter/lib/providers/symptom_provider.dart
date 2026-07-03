@@ -22,9 +22,13 @@ class SymptomProvider extends ChangeNotifier {
 
     try {
       final response = await _apiService.get('/symptoms');
-      _symptoms = (response.data as List)
-          .map((json) => SymptomRecord.fromJson(json))
-          .toList();
+      if (response.data['code'] == 0) {
+        _symptoms = (response.data['data'] as List)
+            .map((json) => SymptomRecord.fromJson(json))
+            .toList();
+      } else {
+        _symptoms = [];
+      }
     } catch (e) {
       _error = e.toString();
     } finally {
@@ -37,9 +41,11 @@ class SymptomProvider extends ChangeNotifier {
   Future<void> addSymptom(SymptomRecord symptom) async {
     try {
       final response = await _apiService.post('/symptoms', data: symptom.toJson());
-      final newSymptom = SymptomRecord.fromJson(response.data);
-      _symptoms.insert(0, newSymptom);
-      notifyListeners();
+      if (response.data['code'] == 0) {
+        final newSymptom = SymptomRecord.fromJson(response.data['data']);
+        _symptoms.insert(0, newSymptom);
+        notifyListeners();
+      }
     } catch (e) {
       _error = e.toString();
       notifyListeners();

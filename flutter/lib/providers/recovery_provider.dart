@@ -6,67 +6,53 @@ import '../services/recovery_service.dart';
 class RecoveryProvider with ChangeNotifier {
   final RecoveryService _service = RecoveryService();
 
-  List<RecoveryProgress> _progressList = [];
+  RecoveryProgress? _currentProgress;
+  final List<RecoveryProgress> _progressList = [];
   bool _isLoading = false;
 
+  RecoveryProgress? get currentProgress => _currentProgress;
   List<RecoveryProgress> get progressList => _progressList;
   bool get isLoading => _isLoading;
 
-  /// 加载康复进度列表
-  Future<void> loadProgress(int surgeryId) async {
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      _progressList = await _service.getList(surgeryId);
-    } catch (e) {
-      // 错误处理
-    }
-
-    _isLoading = false;
-    notifyListeners();
-  }
-
-  /// 加载用户所有康复进度
+  /// 加载用户康复进度
   Future<void> loadUserProgress() async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      _progressList = await _service.getUserProgress();
+      _currentProgress = await _service.getUserProgress();
     } catch (e) {
-      // 错误处理
+      debugPrint('加载康复进度失败: $e');
     }
 
     _isLoading = false;
     notifyListeners();
   }
 
-  /// 创建康复进度记录
-  Future<int?> addProgress(RecoveryProgress progress) async {
-    final id = await _service.create(progress);
-    if (id != null) {
-      await loadProgress(progress.surgeryId);
-    }
-    return id;
-  }
-
-  /// 更新康复进度记录
-  Future<bool> updateProgress(int id, Map<String, dynamic> data) async {
-    final success = await _service.update(id, data);
+  /// 更新康复进度
+  Future<bool> updateProgress({
+    int? completedDays,
+    int? totalDays,
+    String? currentPhase,
+  }) async {
+    final success = await _service.updateProgress(
+      completedDays: completedDays,
+      totalDays: totalDays,
+      currentPhase: currentPhase,
+    );
     if (success) {
       await loadUserProgress();
     }
     return success;
   }
 
-  /// 删除康复进度记录
-  Future<bool> deleteProgress(int id) async {
-    final success = await _service.delete(id);
-    if (success) {
-      await loadUserProgress();
-    }
-    return success;
+  /// 添加康复记录（更新进度数据）
+  Future<bool> addProgress(RecoveryProgress progress) async {
+    // 由于后端 /progress 是单一记录，我们使用 updateProgress 来同步数据
+    return await updateProgress(
+      completedDays: progress.completedDays,
+      currentPhase: progress.symptoms,
+    );
   }
 
   /// 生成康复计划

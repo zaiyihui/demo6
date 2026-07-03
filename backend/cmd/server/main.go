@@ -13,6 +13,7 @@ import (
 	"rehabilitation-assistant/internal/service"
 	"rehabilitation-assistant/pkg/database"
 	"rehabilitation-assistant/pkg/redis"
+	"rehabilitation-assistant/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
@@ -27,6 +28,19 @@ func main() {
 	// 加载配置
 	cfg := config.LoadConfig()
 
+	// 安全检查：关键配置必须设置
+	if cfg.JWTSecret == "" {
+		log.Fatal("错误: JWT_SECRET 环境变量未设置")
+	}
+	if cfg.EncryptionKey == "" {
+		log.Fatal("错误: ENCRYPTION_KEY 环境变量未设置")
+	}
+
+	// 初始化加密密钥（32字节用于AES-256）
+	if err := utils.InitEncryption(cfg.EncryptionKey); err != nil {
+		log.Printf("警告: 加密密钥初始化失败: %v，将使用默认密钥（仅用于开发）", err)
+	}
+
 	// 初始化数据库
 	db, err := database.InitDB(cfg)
 	if err != nil {
@@ -37,6 +51,10 @@ func main() {
 	// 初始化Redis
 	rdb := redis.InitRedis(cfg)
 	log.Println("Redis连接成功")
+
+	// 初始化限流器
+	rateLimiter := middleware.NewDefaultRateLimiter()
+	strictRateLimiter := middleware.NewStrictRateLimiter()
 
 	// 自动迁移数据库表
 	if err := database.AutoMigrate(db); err != nil {
@@ -57,6 +75,8 @@ func main() {
 	progressRepo := repository.NewProgressRepository(db)
 	familyRepo := repository.NewFamilyRepository(db)
 	smsRepo := repository.NewSMSRepository(db)
+	surgeryRepo := repository.NewSurgeryRepository(db)
+	symptomRepo := repository.NewSymptomRepository(db)
 
 	// 初始化Service层
 	authService := service.NewAuthService(userRepo, smsRepo, rdb, cfg)
@@ -65,7 +85,10 @@ func main() {
 	taskService := service.NewTaskService(taskRepo, rdb)
 	medicalService := service.NewMedicalService(medicalRepo, cfg)
 	progressService := service.NewProgressService(progressRepo)
-	familyService := service.NewFamilyService(familyRepo, userRepo)
+	familyService := service.NewFamilyService(familyRepo, userRepo, progressRepo)
+	surgeryService := service.NewSurgeryService(surgeryRepo)
+	symptomService := service.NewSymptomService(symptomRepo)
+	dashboardService := service.NewDashboardService(userRepo, medicationRepo, taskRepo, progressRepo, medicalRepo, rdb)
 
 	// 初始化Handler层
 	authHandler := handler.NewAuthHandler(authService)
@@ -75,14 +98,20 @@ func main() {
 	medicalHandler := handler.NewMedicalHandler(medicalService)
 	progressHandler := handler.NewProgressHandler(progressService)
 	familyHandler := handler.NewFamilyHandler(familyService)
+	surgeryHandler := handler.NewSurgeryHandler(surgeryService)
+	symptomHandler := handler.NewSymptomHandler(symptomService)
+	dashboardHandler := handler.NewDashboardHandler(dashboardService)
 
 	// 设置Gin模式
 	gin.SetMode(gin.ReleaseMode)
 
 	// 创建Gin引擎
 	r := gin.New()
-	r.Use(gin.Logger())
+	r.Use(middleware.Logger())  // 统一日志中间件
 	r.Use(gin.Recovery())
+
+	// 全局限流中间件
+	r.Use(middleware.RateLimitMiddleware(rateLimiter))
 
 	// CORS 跨域配置
 	r.Use(func(c *gin.Context) {
@@ -108,11 +137,12 @@ func main() {
 		// 认证路由(不需要token)
 		auth := api.Group("/auth")
 		{
-			auth.POST("/send_sms", authHandler.SendSMS)
+			auth.POST("/send_sms", middleware.RateLimitMiddleware(strictRateLimiter), authHandler.SendSMS) // 严格限流
 			auth.POST("/login", authHandler.Login)
 			auth.POST("/third_party_login", authHandler.ThirdPartyLogin) // 预留第三方登录
 			auth.POST("/register", authHandler.Register)
 			auth.POST("/password_login", authHandler.PasswordLogin)
+			auth.POST("/refresh_token", authHandler.RefreshToken) // 刷新Token
 		}
 
 		// 需要token认证的路由
@@ -163,12 +193,35 @@ func main() {
 			protected.GET("/progress", progressHandler.Get)
 			protected.PUT("/progress", progressHandler.Update)
 
+			// 仪表盘聚合接口
+			protected.GET("/dashboard", dashboardHandler.GetDashboard)
+
+			// 手术记录
+			surgery := protected.Group("/surgery")
+			{
+				surgery.GET("", surgeryHandler.GetList)
+				surgery.GET("/:id", surgeryHandler.GetByID)
+				surgery.POST("", surgeryHandler.Create)
+				surgery.PUT("/:id", surgeryHandler.Update)
+				surgery.DELETE("/:id", surgeryHandler.Delete)
+			}
+
+			// 症状记录
+			symptoms := protected.Group("/symptoms")
+			{
+				symptoms.GET("", symptomHandler.GetList)
+				symptoms.POST("", symptomHandler.Create)
+				symptoms.PUT("/:id", symptomHandler.Update)
+				symptoms.DELETE("/:id", symptomHandler.Delete)
+			}
+
 			// 亲友管理
 			family := protected.Group("/family")
 			{
 				family.GET("", familyHandler.GetList)
 				family.POST("", familyHandler.Add)
 				family.DELETE("/:id", familyHandler.Remove)
+				family.GET("/:family_id/progress", familyHandler.GetFamilyProgress)
 			}
 
 			// 数据备份

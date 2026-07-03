@@ -4,9 +4,11 @@ import '../../providers/mode_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../models/task.dart';
 
-/// 添加任务页面
+/// 添加/编辑任务页面
 class AddTaskScreen extends StatefulWidget {
-  const AddTaskScreen({super.key});
+  final Task? task;
+
+  const AddTaskScreen({super.key, this.task});
 
   @override
   State<AddTaskScreen> createState() => _AddTaskScreenState();
@@ -17,7 +19,19 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
 
-  DateTime _deadline = DateTime.now().add(const Duration(hours: 1));
+  late DateTime _deadline;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.task != null) {
+      _titleController.text = widget.task!.title;
+      _descriptionController.text = widget.task!.description;
+      _deadline = widget.task!.deadline;
+    } else {
+      _deadline = DateTime.now().add(const Duration(hours: 1));
+    }
+  }
 
   @override
   void dispose() {
@@ -29,10 +43,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   @override
   Widget build(BuildContext context) {
     final isElderMode = context.watch<ModeProvider>().isElderMode;
+    final isEditing = widget.task != null;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('添加任务', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
+        title: Text(isEditing ? '编辑任务' : '添加任务', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
       ),
       body: Form(
         key: _formKey,
@@ -84,7 +99,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               style: ElevatedButton.styleFrom(
                 minimumSize: Size(double.infinity, isElderMode ? 56 : 48),
               ),
-              child: Text('添加', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+              child: Text(isEditing ? '保存' : '添加', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
             ),
           ],
         ),
@@ -171,25 +186,49 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final task = Task(
-      id: 0,
-      userId: 0,
-      title: _titleController.text.trim(),
-      description: _descriptionController.text.trim(),
-      deadline: _deadline,
-      status: TaskStatus.pending,
-      isOverdue: false,
-    );
+    final isEditing = widget.task != null;
+    final taskProvider = context.read<TaskProvider>();
 
-    final id = await context.read<TaskProvider>().addTask(task);
+    if (isEditing) {
+      final success = await taskProvider.updateTask(
+        widget.task!.id,
+        {
+          'title': _titleController.text.trim(),
+          'description': _descriptionController.text.trim(),
+          'deadline': _deadline.toIso8601String(),
+        },
+      );
 
-    if (mounted) {
-      if (id != null) {
-        Navigator.pop(context);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('添加失败')),
-        );
+      if (mounted) {
+        if (success) {
+          Navigator.pop(context);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('保存失败')),
+          );
+        }
+      }
+    } else {
+      final task = Task(
+        id: 0,
+        userId: 0,
+        title: _titleController.text.trim(),
+        description: _descriptionController.text.trim(),
+        deadline: _deadline,
+        status: TaskStatus.pending,
+        isOverdue: false,
+      );
+
+      final id = await taskProvider.addTask(task);
+
+      if (mounted) {
+        if (id != null) {
+          Navigator.pop(context);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('添加失败')),
+          );
+        }
       }
     }
   }

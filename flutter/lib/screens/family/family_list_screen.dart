@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/family_service.dart';
 import '../../providers/mode_provider.dart';
+import '../../models/family.dart';
 
 /// 亲友列表页面
 class FamilyListScreen extends StatefulWidget {
@@ -13,7 +14,7 @@ class FamilyListScreen extends StatefulWidget {
 
 class _FamilyListScreenState extends State<FamilyListScreen> {
   final FamilyService _familyService = FamilyService();
-  List<dynamic> _familyMembers = [];
+  List<FamilyBinding> _familyMembers = [];
   bool _isLoading = true;
 
   @override
@@ -37,7 +38,7 @@ class _FamilyListScreenState extends State<FamilyListScreen> {
         title: Text('家人管理', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator())
           : _familyMembers.isEmpty
               ? Center(
                   child: Column(
@@ -84,17 +85,20 @@ class _FamilyListScreenState extends State<FamilyListScreen> {
                     itemBuilder: (context, index) {
                       final member = _familyMembers[index];
                       return _FamilyMemberItem(
-                        member: member,
-                        onRemove: () => _removeFamily(member.id),
-                        isElderMode: isElderMode,
-                      );
+                  member: member,
+                  onRemove: () => _removeFamily(member.id),
+                  onViewProgress: () => _viewFamilyProgress(member.familyId, member.familyUser?.nickname ?? '家人'),
+                  isElderMode: isElderMode,
+                );
                     },
                   ),
                 ),
       floatingActionButton: _familyMembers.isNotEmpty
           ? FloatingActionButton(
               onPressed: () => _showAddFamilyDialog(context, isElderMode),
-              child: Icon(Icons.add, size: isElderMode ? 32 : 24),
+              mini: false,
+              elevation: isElderMode ? 8 : 6,
+              child: Icon(Icons.add, size: isElderMode ? 36 : 24),
             )
           : null,
     );
@@ -186,6 +190,16 @@ class _FamilyListScreenState extends State<FamilyListScreen> {
     );
   }
 
+  Future<void> _viewFamilyProgress(int familyId, String name) async {
+    showDialog(
+      context: context,
+      builder: (context) => _FamilyProgressDialog(
+        familyId: familyId,
+        name: name,
+      ),
+    );
+  }
+
   Future<void> _removeFamily(int id) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -215,13 +229,15 @@ class _FamilyListScreenState extends State<FamilyListScreen> {
 }
 
 class _FamilyMemberItem extends StatelessWidget {
-  final dynamic member;
+  final FamilyBinding member;
   final VoidCallback onRemove;
+  final VoidCallback onViewProgress;
   final bool isElderMode;
 
   const _FamilyMemberItem({
     required this.member,
     required this.onRemove,
+    required this.onViewProgress,
     required this.isElderMode,
   });
 
@@ -231,55 +247,71 @@ class _FamilyMemberItem extends StatelessWidget {
       margin: EdgeInsets.only(bottom: isElderMode ? 16 : 12),
       child: Padding(
         padding: EdgeInsets.all(isElderMode ? 20 : 16),
-        child: Row(
+        child: Column(
           children: [
-            CircleAvatar(
-              radius: isElderMode ? 40 : 28,
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: Text(
-                _getNameInitial(member.familyUser?.nickname ?? '家'),
-                style: TextStyle(
-                  fontSize: isElderMode ? 28 : 20,
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.primary,
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: isElderMode ? 40 : 28,
+                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                  child: Text(
+                    _getNameInitial(member.familyUser?.nickname ?? '家'),
+                    style: TextStyle(
+                      fontSize: isElderMode ? 28 : 20,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+                SizedBox(width: isElderMode ? 16 : 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        member.familyUser?.nickname ?? '家人',
+                        style: TextStyle(
+                          fontSize: isElderMode ? 22 : 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: isElderMode ? 6 : 4),
+                      Text(
+                        member.relationName,
+                        style: TextStyle(
+                          fontSize: isElderMode ? 16 : 14,
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                      SizedBox(height: isElderMode ? 4 : 2),
+                      Text(
+                        member.familyUser?.phone ?? '',
+                        style: TextStyle(
+                          fontSize: isElderMode ? 16 : 14,
+                          color: Colors.grey[500],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(Icons.remove_circle_outline, size: isElderMode ? 32 : 24),
+                  color: Colors.red[400],
+                  onPressed: onRemove,
+                ),
+              ],
+            ),
+            SizedBox(height: isElderMode ? 16 : 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onViewProgress,
+                icon: Icon(Icons.trending_up, size: isElderMode ? 24 : 20),
+                label: Text('查看康复进度', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: Size(double.infinity, isElderMode ? 56 : 48),
                 ),
               ),
-            ),
-            SizedBox(width: isElderMode ? 16 : 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    member.familyUser?.nickname ?? '家人',
-                    style: TextStyle(
-                      fontSize: isElderMode ? 22 : 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: isElderMode ? 6 : 4),
-                  Text(
-                    member.relationName,
-                    style: TextStyle(
-                      fontSize: isElderMode ? 16 : 14,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                  SizedBox(height: isElderMode ? 4 : 2),
-                  Text(
-                    member.familyUser?.phone ?? '',
-                    style: TextStyle(
-                      fontSize: isElderMode ? 16 : 14,
-                      color: Colors.grey[500],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              icon: Icon(Icons.remove_circle_outline, size: isElderMode ? 32 : 24),
-              color: Colors.red[400],
-              onPressed: onRemove,
             ),
           ],
         ),
@@ -290,5 +322,138 @@ class _FamilyMemberItem extends StatelessWidget {
   String _getNameInitial(String name) {
     if (name.isEmpty) return '家';
     return name.substring(0, 1);
+  }
+}
+
+class _FamilyProgressDialog extends StatefulWidget {
+  final int familyId;
+  final String name;
+
+  const _FamilyProgressDialog({
+    required this.familyId,
+    required this.name,
+  });
+
+  @override
+  State<_FamilyProgressDialog> createState() => _FamilyProgressDialogState();
+}
+
+class _FamilyProgressDialogState extends State<_FamilyProgressDialog> {
+  final FamilyService _familyService = FamilyService();
+  Map<String, dynamic>? _progress;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProgress();
+  }
+
+  Future<void> _loadProgress() async {
+    _progress = await _familyService.getFamilyProgress(widget.familyId);
+    setState(() => _isLoading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isElderMode = context.watch<ModeProvider>().isElderMode;
+
+    return Dialog(
+      child: Padding(
+        padding: EdgeInsets.all(isElderMode ? 24 : 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${widget.name}的康复进度',
+              style: TextStyle(
+                fontSize: isElderMode ? 22 : 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: isElderMode ? 24 : 16),
+            if (_isLoading)
+              const CircularProgressIndicator()
+            else if (_progress == null)
+              Text(
+                '获取进度失败',
+                style: TextStyle(fontSize: isElderMode ? 18 : 16),
+              )
+            else
+              Column(
+                children: [
+                  SizedBox(
+                    height: isElderMode ? 80 : 60,
+                    child: Center(
+                      child: Text(
+                        '${(_progress!['progress_percentage'] as double?)?.toStringAsFixed(1) ?? 0}%',
+                        style: TextStyle(
+                          fontSize: isElderMode ? 48 : 36,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: isElderMode ? 16 : 12),
+                  LinearProgressIndicator(
+                    value: ((_progress?['progress_percentage'] as double?) ?? 0) / 100,
+                    minHeight: isElderMode ? 16 : 12,
+                    borderRadius: BorderRadius.circular(isElderMode ? 8 : 6),
+                  ),
+                  SizedBox(height: isElderMode ? 20 : 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Column(
+                        children: [
+                          Text(
+                            '已完成',
+                            style: TextStyle(fontSize: isElderMode ? 16 : 14, color: Colors.grey[600]),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${_progress!['completed_days'] ?? 0}天',
+                            style: TextStyle(fontSize: isElderMode ? 24 : 20, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      Column(
+                        children: [
+                          Text(
+                            '总天数',
+                            style: TextStyle(fontSize: isElderMode ? 16 : 14, color: Colors.grey[600]),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${_progress!['total_days'] ?? 0}天',
+                            style: TextStyle(fontSize: isElderMode ? 24 : 20, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  if (_progress!['current_phase'] != null && _progress!['current_phase'] != '')
+                    Padding(
+                      padding: EdgeInsets.only(top: isElderMode ? 16 : 12),
+                      child: Text(
+                        '当前阶段：${_progress!['current_phase']}',
+                        style: TextStyle(fontSize: isElderMode ? 18 : 16, color: Colors.grey[700]),
+                      ),
+                    ),
+                ],
+              ),
+            SizedBox(height: isElderMode ? 24 : 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text('关闭', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

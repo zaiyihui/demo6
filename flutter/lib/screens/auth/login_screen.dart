@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/user_provider.dart';
 import '../../widgets/effects/liquid_glass.dart';
+import '../../config/theme.dart';
+import '../../utils/error_handler.dart';
 
 /// 登录页面
 class LoginScreen extends StatefulWidget {
@@ -31,16 +33,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFE8F5E9),
-              Color(0xFFF3E5F5),
-              Color(0xFFFFF8E1),
-            ],
-            stops: [0.0, 0.5, 1.0],
-          ),
+          gradient: AppColors.backgroundGradient,
         ),
         child: SafeArea(
           child: Column(
@@ -275,15 +268,22 @@ class _AccountLoginTabState extends State<AccountLoginTab> {
             const SizedBox(height: 24),
 
             // 登录/注册按钮
-            ElevatedButton(
-              onPressed: _isLoading ? null : _submit,
-              child: _isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(_isRegisterMode ? '注册' : '登录'),
+            Semantics(
+              label: _isRegisterMode ? '注册按钮' : '登录按钮',
+              hint: _isRegisterMode ? '点击进行注册' : '点击进行登录',
+              button: true,
+              onTapHint: _isRegisterMode ? '注册账号' : '登录账号',
+              enabled: !_isLoading,
+              child: ElevatedButton(
+                onPressed: _isLoading ? null : _submit,
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(_isRegisterMode ? '注册' : '登录'),
+              ),
             ),
             const SizedBox(height: 16),
 
@@ -295,11 +295,17 @@ class _AccountLoginTabState extends State<AccountLoginTab> {
                   _isRegisterMode ? '已有账号？' : '还没有账号？',
                   style: TextStyle(color: Colors.grey[600]),
                 ),
-                TextButton(
-                  onPressed: () {
-                    setState(() => _isRegisterMode = !_isRegisterMode);
-                  },
-                  child: Text(_isRegisterMode ? '去登录' : '去注册'),
+                Semantics(
+                  label: _isRegisterMode ? '去登录链接' : '去注册链接',
+                  hint: _isRegisterMode ? '点击跳转到登录页面' : '点击跳转到注册页面',
+                  button: true,
+                  onTapHint: _isRegisterMode ? '切换到登录' : '切换到注册',
+                  child: TextButton(
+                    onPressed: () {
+                      setState(() => _isRegisterMode = !_isRegisterMode);
+                    },
+                    child: Text(_isRegisterMode ? '去登录' : '去注册'),
+                  ),
                 ),
               ],
             ),
@@ -526,9 +532,7 @@ class _SmsVerifyScreenState extends State<SmsVerifyScreen> {
         Navigator.pop(context);
       } else {
         final error = context.read<UserProvider>().error;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error ?? '登录失败')),
-        );
+        showErrorToast(context, AppError.fromType(ErrorType.auth, message: error ?? '登录失败'));
       }
     }
   }
@@ -545,6 +549,8 @@ class _SmsVerifyScreenState extends State<SmsVerifyScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('验证码已发送')),
       );
+    } else if (mounted) {
+      showErrorToast(context, AppError.fromType(ErrorType.network, message: '发送验证码失败'));
     }
   }
 

@@ -1,14 +1,14 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../providers/medical_provider.dart';
+import '../../utils/file_utils.dart';
 import 'medical_list_screen.dart';
 import 'medical_detail_screen.dart';
 
-/// 医嘱上传页面
 class UploadScreen extends StatefulWidget {
-  final String type; // 'image' or 'pdf'
+  final String type;
 
   const UploadScreen({super.key, required this.type});
 
@@ -18,7 +18,7 @@ class UploadScreen extends StatefulWidget {
 
 class _UploadScreenState extends State<UploadScreen> {
   final ImagePicker _picker = ImagePicker();
-  File? _selectedFile;
+  PlatformFile? _selectedFile;
   bool _isUploading = false;
 
   @override
@@ -35,7 +35,6 @@ class _UploadScreenState extends State<UploadScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // 文件预览
               GestureDetector(
                 onTap: _pickFile,
                 child: Container(
@@ -50,10 +49,15 @@ class _UploadScreenState extends State<UploadScreen> {
                       ? isImage
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(16),
-                              child: Image.file(
-                                _selectedFile!,
-                                fit: BoxFit.cover,
-                              ),
+                              child: kIsWeb
+                                  ? Image.network(
+                                      _selectedFile!.path,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Image.network(
+                                      _selectedFile!.path,
+                                      fit: BoxFit.cover,
+                                    ),
                             )
                           : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -65,7 +69,7 @@ class _UploadScreenState extends State<UploadScreen> {
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
-                                  _selectedFile!.path.split('/').last,
+                                  _selectedFile!.name,
                                   style: const TextStyle(fontSize: 16),
                                 ),
                               ],
@@ -103,8 +107,6 @@ class _UploadScreenState extends State<UploadScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-
-              // 上传按钮
               ElevatedButton.icon(
                 onPressed: _selectedFile != null && !_isUploading
                     ? _upload
@@ -121,7 +123,6 @@ class _UploadScreenState extends State<UploadScreen> {
                   minimumSize: const Size(double.infinity, 56),
                 ),
               ),
-
               if (_selectedFile != null) ...[
                 const SizedBox(height: 12),
                 TextButton(
@@ -144,10 +145,9 @@ class _UploadScreenState extends State<UploadScreen> {
           imageQuality: 80,
         );
         if (image != null) {
-          setState(() => _selectedFile = File(image.path));
+          setState(() => _selectedFile = FileUtils.fromXFile(image));
         }
       } else {
-        // PDF选择 - 简化处理，实际需要file_picker
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('PDF选择功能开发中')),
         );
@@ -171,7 +171,6 @@ class _UploadScreenState extends State<UploadScreen> {
     );
 
     if (recordId != null && mounted) {
-      // 自动解析
       final success = await medicalProvider.parseMedical(recordId);
       setState(() => _isUploading = false);
 

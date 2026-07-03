@@ -42,4 +42,17 @@ class FamilyService {
       return false;
     }
   }
+
+  /// 获取家人的康复进度
+  Future<Map<String, dynamic>?> getFamilyProgress(int familyId) async {
+    try {
+      final res = await _api.get(ApiConstants.familyProgress(familyId));
+      if (res.data['code'] == 0) {
+        return res.data['data'];
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
 }

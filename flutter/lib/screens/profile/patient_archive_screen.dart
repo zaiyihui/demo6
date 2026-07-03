@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/mode_provider.dart';
 import '../../widgets/effects/liquid_glass.dart';
 import '../../models/patient_profile.dart';
+import '../../config/theme.dart';
 
 /// 个人康复档案页面
 class PatientArchiveScreen extends StatelessWidget {
@@ -20,14 +21,7 @@ class PatientArchiveScreen extends StatelessWidget {
       ),
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFE8F5E9),
-              Color(0xFFFFFFFF),
-            ],
-          ),
+          gradient: AppColors.backgroundGradient,
         ),
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isElderMode ? 20 : 16),
@@ -168,21 +162,21 @@ class _ProfileCard extends StatelessWidget {
                 padding: EdgeInsets.all(isElderMode ? 24 : 20),
                 child: Column(
                   children: [
-                    _EditField(label: '诊断详情', hint: '请输入诊断信息'),
+                    const _EditField(label: '诊断详情', hint: '请输入诊断信息'),
                     SizedBox(height: isElderMode ? 20 : 16),
-                    _EditField(label: '手术日期', hint: '请选择日期'),
+                    const _EditField(label: '手术日期', hint: '请选择日期'),
                     SizedBox(height: isElderMode ? 20 : 16),
-                    _EditField(label: '主刀医师', hint: '请输入医师姓名'),
+                    const _EditField(label: '主刀医师', hint: '请输入医师姓名'),
                     SizedBox(height: isElderMode ? 20 : 16),
-                    _EditField(label: '医师职称', hint: '如：主任医师'),
+                    const _EditField(label: '医师职称', hint: '如：主任医师'),
                     SizedBox(height: isElderMode ? 20 : 16),
-                    _EditField(label: '手术医院', hint: '请输入医院名称'),
+                    const _EditField(label: '手术医院', hint: '请输入医院名称'),
                     SizedBox(height: isElderMode ? 20 : 16),
-                    _EditField(label: '手术类型', hint: '如：腹腔镜手术'),
+                    const _EditField(label: '手术类型', hint: '如：腹腔镜手术'),
                     SizedBox(height: isElderMode ? 20 : 16),
-                    _EditField(label: '过敏史', hint: '请输入过敏史（如无请填写"无"）'),
+                    const _EditField(label: '过敏史', hint: '请输入过敏史（如无请填写"无"）'),
                     SizedBox(height: isElderMode ? 20 : 16),
-                    _EditField(label: '慢性病史', hint: '请输入慢性病史（如无请填写"无"）'),
+                    const _EditField(label: '慢性病史', hint: '请输入慢性病史（如无请填写"无"）'),
                     SizedBox(height: isElderMode ? 32 : 24),
                     ElevatedButton(
                       onPressed: () {

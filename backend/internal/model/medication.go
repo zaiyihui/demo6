@@ -14,6 +14,16 @@ const (
 	UsageTypeTopical                                 // 外用
 )
 
+// TreatmentPhase 治疗阶段
+type TreatmentPhase int
+
+const (
+	PhasePreoperative    TreatmentPhase = iota + 1 // 术前准备
+	PhasePostoperative   TreatmentPhase = iota + 1 // 术后恢复
+	PhaseRehabilitation  TreatmentPhase = iota + 1 // 康复训练
+	PhaseMaintenance     TreatmentPhase = iota + 1 // 维持治疗
+)
+
 // Medication 用药记录表
 type Medication struct {
 	ID            int64               `gorm:"primaryKey;autoIncrement" json:"id"`
@@ -24,6 +34,7 @@ type Medication struct {
 	Frequency     string              `gorm:"size:100" json:"frequency"`               // 服用频率，如"每日一次"
 	ReminderTimes string              `gorm:"type:text" json:"reminder_times"`         // JSON数组，如["08:00", "20:00"]
 	VideoURL      string              `gorm:"size:500" json:"video_url"`               // 外用药教学视频URL
+	TreatmentPhase TreatmentPhase     `gorm:"type:tinyint;default:2" json:"treatment_phase"` // 治疗阶段
 	StartDate     time.Time           `gorm:"type:date" json:"start_date"`
 	EndDate       time.Time           `gorm:"type:date" json:"end_date"`
 	CreatedAt     time.Time           `gorm:"autoCreateTime" json:"created_at"`
@@ -50,34 +61,54 @@ func (m *Medication) SetReminderTimes(times []string) {
 
 // MedicationResponse 用药响应结构
 type MedicationResponse struct {
-	ID            int64               `json:"id"`
-	UserID        int64               `json:"user_id"`
-	Name          string              `json:"name"`
-	Dosage        string              `json:"dosage"`
-	UsageType     MedicationUsageType `json:"usage_type"`
-	Frequency     string              `json:"frequency"`
-	ReminderTimes []string            `json:"reminder_times"`
-	VideoURL      string              `json:"video_url"`
-	HasVideo      bool                `json:"has_video"` // 是否有教学视频
-	StartDate     time.Time           `json:"start_date"`
-	EndDate       time.Time           `json:"end_date"`
-	Taken         bool                `json:"taken"` // 今日是否已服用
+	ID             int64               `json:"id"`
+	UserID         int64               `json:"user_id"`
+	Name           string              `json:"name"`
+	Dosage         string              `json:"dosage"`
+	UsageType      MedicationUsageType `json:"usage_type"`
+	Frequency      string              `json:"frequency"`
+	ReminderTimes  []string            `json:"reminder_times"`
+	VideoURL       string              `json:"video_url"`
+	HasVideo       bool                `json:"has_video"` // 是否有教学视频
+	TreatmentPhase TreatmentPhase      `json:"treatment_phase"` // 治疗阶段
+	TreatmentPhaseName string          `json:"treatment_phase_name"` // 治疗阶段名称
+	StartDate      time.Time           `json:"start_date"`
+	EndDate        time.Time           `json:"end_date"`
+	Taken          bool                `json:"taken"` // 今日是否已服用
+}
+
+// GetTreatmentPhaseName 获取治疗阶段名称
+func (m *Medication) GetTreatmentPhaseName() string {
+	switch m.TreatmentPhase {
+	case PhasePreoperative:
+		return "术前准备"
+	case PhasePostoperative:
+		return "术后恢复"
+	case PhaseRehabilitation:
+		return "康复训练"
+	case PhaseMaintenance:
+		return "维持治疗"
+	default:
+		return "术后恢复"
+	}
 }
 
 // ToResponse 转换为响应结构
 func (m *Medication) ToResponse() *MedicationResponse {
 	return &MedicationResponse{
-		ID:            m.ID,
-		UserID:        m.UserID,
-		Name:          m.Name,
-		Dosage:        m.Dosage,
-		UsageType:     m.UsageType,
-		Frequency:     m.Frequency,
-		ReminderTimes: m.GetReminderTimes(),
-		VideoURL:      m.VideoURL,
-		HasVideo:      m.VideoURL != "" && m.UsageType != UsageTypeOral,
-		StartDate:     m.StartDate,
-		EndDate:       m.EndDate,
+		ID:                m.ID,
+		UserID:            m.UserID,
+		Name:              m.Name,
+		Dosage:            m.Dosage,
+		UsageType:         m.UsageType,
+		Frequency:         m.Frequency,
+		ReminderTimes:     m.GetReminderTimes(),
+		VideoURL:          m.VideoURL,
+		HasVideo:          m.VideoURL != "" && m.UsageType != UsageTypeOral,
+		TreatmentPhase:    m.TreatmentPhase,
+		TreatmentPhaseName: m.GetTreatmentPhaseName(),
+		StartDate:         m.StartDate,
+		EndDate:           m.EndDate,
 	}
 }
 

@@ -8,6 +8,8 @@ import 'providers/medication_provider.dart';
 import 'providers/task_provider.dart';
 import 'providers/surgery_provider.dart';
 import 'providers/recovery_provider.dart';
+import 'providers/report_provider.dart';
+import 'providers/dashboard_provider.dart';
 
 void main() {
   runApp(
@@ -20,6 +22,8 @@ void main() {
         ChangeNotifierProvider(create: (_) => TaskProvider()),
         ChangeNotifierProvider(create: (_) => SurgeryProvider()),
         ChangeNotifierProvider(create: (_) => RecoveryProvider()),
+        ChangeNotifierProvider(create: (_) => ReportProvider()),
+        ChangeNotifierProvider(create: (_) => DashboardProvider()),
       ],
       child: const RehabilitationApp(),
     ),

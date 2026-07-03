@@ -24,8 +24,12 @@ type Config struct {
 	RedisDB       int
 
 	// JWT配置
-	JWTSecret      string
-	JWTExpireHours int
+	JWTSecret               string
+	JWTExpireHours          int
+	RefreshTokenExpireHours int
+
+	// 加密配置
+	EncryptionKey string
 
 	// 文件上传配置
 	UploadDir string
@@ -44,7 +48,7 @@ func LoadConfig() *Config {
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "3306"),
 		DBUser:     getEnv("DB_USER", "root"),
-		DBPassword: getEnv("DB_PASSWORD", "password"),
+		DBPassword: getEnv("DB_PASSWORD", ""),
 		DBName:     getEnv("DB_NAME", "rehabilitation"),
 
 		RedisHost:     getEnv("REDIS_HOST", "localhost"),
@@ -52,11 +56,14 @@ func LoadConfig() *Config {
 		RedisPassword: getEnv("REDIS_PASSWORD", ""),
 		RedisDB:       getEnvInt("REDIS_DB", 0),
 
-		JWTSecret:      getEnv("JWT_SECRET", "rehabilitation-assistant-secret-key-2024"),
-		JWTExpireHours: getEnvInt("JWT_EXPIRE_HOURS", 24*7), // 默认7天
+		JWTSecret:               getEnv("JWT_SECRET", ""),
+		JWTExpireHours:          getEnvInt("JWT_EXPIRE_HOURS", 2),
+		RefreshTokenExpireHours: getEnvInt("REFRESH_TOKEN_EXPIRE_HOURS", 24*7),
+
+		EncryptionKey: getEnv("ENCRYPTION_KEY", ""),
 
 		UploadDir: getEnv("UPLOAD_DIR", "./uploads"),
-		MaxSize:   getEnvInt64("MAX_SIZE", 10*1024*1024), // 默认10MB
+		MaxSize:   getEnvInt64("MAX_SIZE", 10*1024*1024),
 
 		SMSAppID:  getEnv("SMS_APP_ID", ""),
 		SMSSecret: getEnv("SMS_SECRET", ""),

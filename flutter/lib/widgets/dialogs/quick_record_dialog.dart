@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 enum QuickRecordType {
   symptom('症状记录', Icons.medical_services, Colors.red),
   medication('用药记录', Icons.medication, Colors.blue),
-  diet('饮食记录', Icons.restaurant, Colors.orange),
   task('添加任务', Icons.task_alt, Colors.green);
 
   final String label;

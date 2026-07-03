@@ -3,9 +3,9 @@ import 'package:provider/provider.dart';
 import '../../providers/user_provider.dart';
 import '../../providers/mode_provider.dart';
 import '../../widgets/effects/liquid_glass.dart';
+import '../../config/theme.dart';
 import '../family/family_list_screen.dart';
-import '../voice/voice_interaction_screen.dart';
-import '../help/emergency_help_screen.dart';
+import 'ai_settings_screen.dart';
 
 /// 个人中心页面
 class ProfileScreen extends StatelessWidget {
@@ -26,14 +26,7 @@ class ProfileScreen extends StatelessWidget {
       ),
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFE8F5E9),
-              Color(0xFFFFFFFF),
-            ],
-          ),
+          gradient: AppColors.backgroundGradient,
         ),
         child: ListView(
           padding: EdgeInsets.all(isElderMode ? 20 : 16),
@@ -104,48 +97,6 @@ class ProfileScreen extends StatelessWidget {
             ),
             SizedBox(height: isElderMode ? 24 : 16),
 
-            // 快捷功能入口
-            LiquidGlassCard(
-              isElderMode: isElderMode,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '快捷功能',
-                    style: TextStyle(
-                      fontSize: isElderMode ? 18 : 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: isElderMode ? 16 : 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _QuickFunctionButton(
-                          icon: Icons.mic,
-                          label: '语音助手',
-                          color: Colors.blue,
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VoiceInteractionScreen())),
-                          isElderMode: isElderMode,
-                        ),
-                      ),
-                      SizedBox(width: isElderMode ? 16 : 12),
-                      Expanded(
-                        child: _QuickFunctionButton(
-                          icon: Icons.call,
-                          label: '一键求助',
-                          color: Colors.red,
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EmergencyHelpScreen())),
-                          isElderMode: isElderMode,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: isElderMode ? 24 : 16),
-
             _buildSection(
               context,
               '我的家人',
@@ -182,6 +133,12 @@ class ProfileScreen extends StatelessWidget {
                   title: '数据备份',
                   subtitle: '上次备份: 2024-01-01',
                   onTap: () => _showBackupDialog(context, isElderMode),
+                ),
+                _MenuItem(
+                  icon: Icons.settings_outlined,
+                  title: 'AI设置',
+                  subtitle: '配置腾讯混元API密钥',
+                  onTap: () => _navigateToAISettings(context, isElderMode),
                 ),
               ],
               isElderMode,
@@ -275,51 +232,6 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
-/// 快捷功能按钮组件
-class _QuickFunctionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  final bool isElderMode;
-
-  const _QuickFunctionButton({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    required this.isElderMode,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.all(isElderMode ? 20 : 16),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(isElderMode ? 20 : 16),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, size: isElderMode ? 40 : 32, color: color),
-            SizedBox(height: isElderMode ? 8 : 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: isElderMode ? 18 : 14,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _MenuItem {
   final IconData icon;
   final String title;
@@ -338,6 +250,13 @@ void _navigateToFamilyList(BuildContext context) {
   Navigator.push(
     context,
     MaterialPageRoute(builder: (_) => const FamilyListScreen()),
+  );
+}
+
+void _navigateToAISettings(BuildContext context, bool isElderMode) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => AISettingsScreen(isElderMode: isElderMode)),
   );
 }
 
@@ -590,3 +509,7 @@ void _showEditProfileDialog(BuildContext context, bool isElderMode) {
       await context.read<UserProvider>().logout();
     }
   }
+
+
+
+

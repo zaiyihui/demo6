@@ -69,3 +69,21 @@ func (h *FamilyHandler) Remove(c *gin.Context) {
 
 	c.JSON(http.StatusOK, utils.SuccessResponse(nil))
 }
+
+// GetFamilyProgress 获取家人的康复进度
+func (h *FamilyHandler) GetFamilyProgress(c *gin.Context) {
+	userID := c.GetInt64("user_id")
+	familyID, err := strconv.ParseInt(c.Param("family_id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, utils.ErrorResponse(400, "无效的ID"))
+		return
+	}
+
+	progress, err := h.familyService.GetFamilyProgress(userID, familyID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, utils.ErrorResponse(500, err.Error()))
+		return
+	}
+
+	c.JSON(http.StatusOK, utils.SuccessResponse(progress))
+}

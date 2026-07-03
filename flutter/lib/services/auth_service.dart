@@ -25,7 +25,8 @@ class AuthService {
       );
       if (res.data['code'] == 0) {
         final token = res.data['data']['token'];
-        await _api.setToken(token);
+        final refreshToken = res.data['data']['refresh_token'];
+        await _api.setTokens(token, refreshToken);
         final user = User.fromJson(res.data['data']['user']);
         return LoginResult.success(user);
       }
@@ -44,7 +45,8 @@ class AuthService {
       );
       if (res.data['code'] == 0) {
         final token = res.data['data']['token'];
-        await _api.setToken(token);
+        final refreshToken = res.data['data']['refresh_token'];
+        await _api.setTokens(token, refreshToken);
         final user = User.fromJson(res.data['data']['user']);
         return LoginResult.success(user);
       }
@@ -63,7 +65,8 @@ class AuthService {
       );
       if (res.data['code'] == 0) {
         final token = res.data['data']['token'];
-        await _api.setToken(token);
+        final refreshToken = res.data['data']['refresh_token'];
+        await _api.setTokens(token, refreshToken);
         final user = User.fromJson(res.data['data']['user']);
         return LoginResult.success(user);
       }

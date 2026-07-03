@@ -29,9 +29,10 @@ func NewTaskService(taskRepo *repository.TaskRepository, redis *redis.Client) *T
 
 // CreateTaskRequest 创建任务请求
 type CreateTaskRequest struct {
-	Title       string `json:"title" binding:"required"`
-	Description string `json:"description"`
-	Deadline    string `json:"deadline" binding:"required"`
+	Title        string `json:"title" binding:"required"`
+	Description  string `json:"description"`
+	Deadline     string `json:"deadline" binding:"required"`
+	MedicationID int64  `json:"medication_id"`
 }
 
 // Create 创建任务
@@ -42,11 +43,12 @@ func (s *TaskService) Create(userID int64, req *CreateTaskRequest) (*model.Daily
 	}
 
 	task := &model.DailyTask{
-		UserID:      userID,
-		Title:       req.Title,
-		Description: req.Description,
-		Deadline:    deadline,
-		Status:      model.TaskStatusPending,
+		UserID:       userID,
+		Title:        req.Title,
+		Description:  req.Description,
+		Deadline:     deadline,
+		Status:       model.TaskStatusPending,
+		MedicationID: req.MedicationID,
 	}
 
 	if err := s.taskRepo.Create(task); err != nil {
@@ -90,10 +92,11 @@ func (s *TaskService) GetList(userID int64) ([]*model.TaskResponse, error) {
 
 // UpdateTaskRequest 更新任务请求
 type UpdateTaskRequest struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Deadline    string `json:"deadline"`
-	Status      int    `json:"status"`
+	Title        string `json:"title"`
+	Description  string `json:"description"`
+	Deadline     string `json:"deadline"`
+	Status       int    `json:"status"`
+	MedicationID int64  `json:"medication_id"`
 }
 
 // Update 更新任务
@@ -119,6 +122,9 @@ func (s *TaskService) Update(userID, taskID int64, req *UpdateTaskRequest) error
 	}
 	if req.Status >= 0 {
 		task.Status = model.TaskStatus(req.Status)
+	}
+	if req.MedicationID != 0 {
+		task.MedicationID = req.MedicationID
 	}
 
 	if err := s.taskRepo.Update(task); err != nil {

@@ -21,6 +21,12 @@ class RecoveryProgress {
   final String notes;
   final DateTime createdAt;
 
+  // 后端 /progress 接口返回的字段
+  final int? totalDays;
+  final int? completedDays;
+  final double? percentage;
+  final String? currentPhase;
+
   RecoveryProgress({
     required this.id,
     required this.userId,
@@ -32,6 +38,10 @@ class RecoveryProgress {
     required this.painLevel,
     required this.notes,
     required this.createdAt,
+    this.totalDays,
+    this.completedDays,
+    this.percentage,
+    this.currentPhase,
   });
 
   factory RecoveryProgress.fromJson(Map<String, dynamic> json) {
@@ -39,13 +49,33 @@ class RecoveryProgress {
       id: json['id'] ?? 0,
       userId: json['user_id'] ?? 0,
       surgeryId: json['surgery_id'] ?? 0,
-      recordDate: DateTime.parse(json['record_date']),
+      recordDate: DateTime.tryParse(json['record_date'] ?? '') ?? DateTime.now(),
       level: _parseRecoveryLevel(json['level'] ?? 2),
       symptoms: json['symptoms'] ?? '',
       activity: json['activity'] ?? '',
       painLevel: json['pain_level'] ?? '',
       notes: json['notes'] ?? '',
-      createdAt: DateTime.parse(json['created_at']),
+      createdAt: DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now(),
+    );
+  }
+
+  /// 从后端 ProgressResponse 创建 RecoveryProgress
+  factory RecoveryProgress.fromProgressResponse(Map<String, dynamic> json) {
+    return RecoveryProgress(
+      id: 0,
+      userId: json['user_id'] ?? 0,
+      surgeryId: 0,
+      recordDate: DateTime.now(),
+      level: RecoveryLevel.normal,
+      symptoms: json['current_phase'] ?? '',
+      activity: '',
+      painLevel: '',
+      notes: '',
+      createdAt: DateTime.now(),
+      totalDays: json['total_days'] ?? 0,
+      completedDays: json['completed_days'] ?? 0,
+      percentage: (json['percentage'] as num?)?.toDouble() ?? 0,
+      currentPhase: json['current_phase'] ?? '',
     );
   }
 

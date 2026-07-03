@@ -116,3 +116,20 @@ func (h *AuthHandler) PasswordLogin(c *gin.Context) {
 
 	c.JSON(http.StatusOK, utils.SuccessResponse(resp))
 }
+
+// RefreshToken 刷新Token
+func (h *AuthHandler) RefreshToken(c *gin.Context) {
+	var req service.RefreshTokenRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, utils.ErrorResponse(400, "参数错误"))
+		return
+	}
+
+	resp, err := h.authService.RefreshToken(&req)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, utils.ErrorResponse(401, err.Error()))
+		return
+	}
+
+	c.JSON(http.StatusOK, utils.SuccessResponse(resp))
+}

@@ -61,7 +61,7 @@ $description
 
 我是XX床患者的家属，我家病人今天感觉：
 
-${description}
+$description
 
 具体情况如下：
 - 症状已经持续${_getTimeDescription()}

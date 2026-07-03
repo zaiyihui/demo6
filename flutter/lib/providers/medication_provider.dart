@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
 import '../models/medication.dart';
 import '../services/medication_service.dart';
+import '../services/notification_service.dart';
 
-/// 用药状态管理
 class MedicationProvider with ChangeNotifier {
   final MedicationService _service = MedicationService();
+  final NotificationService _notificationService = NotificationService();
 
   List<Medication> _medications = [];
   List<Medication> _todayMedications = [];
@@ -18,22 +19,27 @@ class MedicationProvider with ChangeNotifier {
   int get totalCount => _totalCount;
   bool get isLoading => _isLoading;
 
-  /// 获取药品列表
+  Future<void> init() async {
+    await _notificationService.init();
+    await loadMedications();
+    await loadTodayMedications();
+  }
+
   Future<void> loadMedications() async {
     _isLoading = true;
     notifyListeners();
 
     try {
       _medications = await _service.getList();
+      _scheduleNotifications();
     } catch (e) {
-      // 错误处理
+      debugPrint('加载药品列表失败: $e');
     }
 
     _isLoading = false;
     notifyListeners();
   }
 
-  /// 获取今日用药
   Future<void> loadTodayMedications() async {
     try {
       final result = await _service.getToday();
@@ -42,11 +48,34 @@ class MedicationProvider with ChangeNotifier {
       _totalCount = result.totalCount;
       notifyListeners();
     } catch (e) {
-      // 错误处理
+      debugPrint('加载今日用药失败: $e');
     }
   }
 
-  /// 添加药品
+  void _scheduleNotifications() {
+    final schedules = <MedicationSchedule>[];
+    for (final med in _medications) {
+      for (int i = 0; i < med.reminderTimes.length; i++) {
+        final timeStr = med.reminderTimes[i];
+        final timeParts = timeStr.split(':');
+        if (timeParts.length == 2) {
+          final hour = int.tryParse(timeParts[0]) ?? 8;
+          final minute = int.tryParse(timeParts[1]) ?? 0;
+          final now = DateTime.now();
+          schedules.add(MedicationSchedule(
+            id: med.id * 100 + i,
+            medicationName: med.name,
+            time: DateTime(now.year, now.month, now.day, hour, minute),
+            payload: 'medication:${med.id}',
+            daily: true,
+          ));
+        }
+      }
+    }
+
+    _notificationService.rescheduleMedicationReminders(schedules);
+  }
+
   Future<int?> addMedication(Medication medication) async {
     final id = await _service.create(medication);
     if (id != null) {
@@ -56,7 +85,6 @@ class MedicationProvider with ChangeNotifier {
     return id;
   }
 
-  /// 更新药品
   Future<bool> updateMedication(int id, Map<String, dynamic> data) async {
     final success = await _service.update(id, data);
     if (success) {
@@ -66,17 +94,18 @@ class MedicationProvider with ChangeNotifier {
     return success;
   }
 
-  /// 删除药品
   Future<bool> deleteMedication(int id) async {
     final success = await _service.delete(id);
     if (success) {
+      for (int i = 0; i < 100; i++) {
+        _notificationService.cancelNotification(id * 100 + i);
+      }
       await loadMedications();
       await loadTodayMedications();
     }
     return success;
   }
 
-  /// 标记已服用
   Future<bool> takeMedication(int id) async {
     final success = await _service.take(id);
     if (success) {

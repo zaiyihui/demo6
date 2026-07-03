@@ -1,9 +1,9 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../models/medical_record.dart';
 import '../models/progress.dart';
 import '../services/medical_service.dart';
 import '../services/progress_service.dart';
+import '../utils/file_utils.dart';
 
 /// 医嘱状态管理
 class MedicalProvider with ChangeNotifier {
@@ -48,7 +48,7 @@ class MedicalProvider with ChangeNotifier {
   }
 
   /// 上传医嘱
-  Future<int?> uploadMedical(File file, String type) async {
+  Future<int?> uploadMedical(PlatformFile file, String type) async {
     _isLoading = true;
     notifyListeners();
 
@@ -65,7 +65,7 @@ class MedicalProvider with ChangeNotifier {
   }
 
   /// 语音录入
-  Future<String?> voiceInput(File audioFile) async {
+  Future<String?> voiceInput(PlatformFile audioFile) async {
     _isLoading = true;
     notifyListeners();
 

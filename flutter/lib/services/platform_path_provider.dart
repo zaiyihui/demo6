@@ -1,0 +1,1 @@
+export 'platform_path_provider_web.dart' if (dart.library.io) 'platform_path_provider_mobile.dart';
