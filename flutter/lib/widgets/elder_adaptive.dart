@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/mode_provider.dart';
 import '../widgets/elder_mode.dart';
 import '../config/theme.dart';
+import '../utils/color_utils.dart';
 
 class ElderModeAdaptive extends StatelessWidget {
   final Widget Function(bool isElderMode, ElderModeConfig config) builder;
@@ -262,12 +263,12 @@ class ElderTextField extends StatelessWidget {
             ),
             hintStyle: TextStyle(
               fontSize: isElderMode ? 18 : 14,
-              color: _withAlpha(AppColors.textHint, 0.5),
+              color: ColorUtils.withAlpha(AppColors.textHint, 0.5),
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(isElderMode ? 24 : 12),
               borderSide: BorderSide(
-                color: AppColors.textHint.withOpacity(0.3),
+                color: AppColors.textHint.withValues(alpha: 0.3),
                 width: isElderMode ? 3 : 1,
               ),
             ),
@@ -293,7 +294,7 @@ class ElderTextField extends StatelessWidget {
               ),
             ),
             filled: true,
-            fillColor: isElderMode ? Colors.white : Colors.white.withOpacity(0.8),
+            fillColor: isElderMode ? Colors.white : Colors.white.withValues(alpha: 0.8),
             contentPadding: EdgeInsets.symmetric(
               horizontal: isElderMode ? 24 : 16,
               vertical: isElderMode ? 20 : 14,
@@ -305,15 +306,6 @@ class ElderTextField extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-
-  static Color _withAlpha(Color color, double alpha) {
-    return Color.fromRGBO(
-      color.red,
-      color.green,
-      color.blue,
-      alpha,
     );
   }
 }

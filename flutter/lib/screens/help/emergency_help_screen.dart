@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/mode_provider.dart';
 import '../../widgets/effects/liquid_glass.dart';
+import '../../widgets/risk_warning.dart';
+import '../../utils/responsive_utils.dart';
 
 /// 一键求助页面
 class EmergencyHelpScreen extends StatefulWidget {
@@ -300,7 +302,9 @@ $description
                 ),
               ],
 
-              // 提示信息
+              EmergencyWarning(isElderMode: isElderMode),
+              SizedBox(height: ResponsiveUtils.getSpacing(context)),
+              MedicalDisclaimer(isElderMode: isElderMode),
               SizedBox(height: isElderMode ? 32 : 24),
               LiquidGlassCard(
                 isElderMode: isElderMode,
@@ -310,23 +314,23 @@ $description
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.lightbulb_outline, color: Colors.orange, size: isElderMode ? 28 : 24),
-                        SizedBox(width: isElderMode ? 12 : 8),
+                        Icon(Icons.lightbulb_outline, color: Colors.orange, size: ResponsiveUtils.getIconSize(context)),
+                        SizedBox(width: ResponsiveUtils.getSpacing(context)),
                         Text(
-                          '温馨提示',
+                          '使用须知',
                           style: TextStyle(
-                            fontSize: isElderMode ? 18 : 14,
+                            fontSize: ResponsiveUtils.getTitleSize(context),
                             fontWeight: FontWeight.bold,
                             color: Colors.orange[800],
                           ),
                         ),
                       ],
                     ),
-                    SizedBox(height: isElderMode ? 12 : 8),
+                    SizedBox(height: ResponsiveUtils.getSpacing(context)),
                     Text(
-                      '• 本功能仅用于辅助沟通，不能替代医生诊断\n• 如症状严重或持续，请立即就医\n• 紧急情况请拨打120急救电话',
+                      '• 本功能生成的描述仅供沟通参考，不能替代专业医疗诊断\n• 如症状严重或持续加重，请立即拨打120或前往医院急诊\n• 生成的文本应及时发送给医生或家属，以便获得专业指导\n• 请尽量详细描述症状，以便医生做出准确判断',
                       style: TextStyle(
-                        fontSize: isElderMode ? 16 : 14,
+                        fontSize: ResponsiveUtils.getBodySize(context),
                         color: Colors.grey[700],
                         height: 1.6,
                       ),

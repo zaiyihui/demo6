@@ -2,8 +2,14 @@ import 'package:flutter/material.dart';
 
 enum ReportType {
   checkup,
-  ctScan,
   laboratory,
+  ctScan,
+  mriScan,
+  xRay,
+  pathology,
+  dischargeSummary,
+  diagnosis,
+  prescription,
   other,
 }
 
@@ -19,10 +25,22 @@ extension ReportTypeExtension on ReportType {
     switch (this) {
       case ReportType.checkup:
         return '检查报告';
-      case ReportType.ctScan:
-        return 'CT影像';
       case ReportType.laboratory:
         return '检验报告';
+      case ReportType.ctScan:
+        return 'CT影像';
+      case ReportType.mriScan:
+        return 'MRI影像';
+      case ReportType.xRay:
+        return 'X光片';
+      case ReportType.pathology:
+        return '病理报告';
+      case ReportType.dischargeSummary:
+        return '出院小结';
+      case ReportType.diagnosis:
+        return '诊断证明';
+      case ReportType.prescription:
+        return '处方单';
       case ReportType.other:
         return '其他报告';
     }
@@ -32,12 +50,45 @@ extension ReportTypeExtension on ReportType {
     switch (this) {
       case ReportType.checkup:
         return '📋';
-      case ReportType.ctScan:
-        return '🩻';
       case ReportType.laboratory:
         return '🧪';
+      case ReportType.ctScan:
+        return '🩻';
+      case ReportType.mriScan:
+        return '🩻';
+      case ReportType.xRay:
+        return '📷';
+      case ReportType.pathology:
+        return '🔬';
+      case ReportType.dischargeSummary:
+        return '📝';
+      case ReportType.diagnosis:
+        return '🏥';
+      case ReportType.prescription:
+        return '💊';
       case ReportType.other:
         return '📄';
+    }
+  }
+
+  String get category {
+    switch (this) {
+      case ReportType.checkup:
+      case ReportType.laboratory:
+        return '检查检验';
+      case ReportType.ctScan:
+      case ReportType.mriScan:
+      case ReportType.xRay:
+        return '影像资料';
+      case ReportType.pathology:
+        return '病理检查';
+      case ReportType.dischargeSummary:
+      case ReportType.diagnosis:
+        return '诊断文书';
+      case ReportType.prescription:
+        return '医嘱处方';
+      case ReportType.other:
+        return '其他';
     }
   }
 }
@@ -177,9 +228,7 @@ class ReportAnalysis {
   factory ReportAnalysis.fromJson(Map<String, dynamic> json) {
     return ReportAnalysis(
       summary: json['summary'],
-      findings: (json['findings'] as List)
-          .map((f) => MedicalFinding.fromJson(f))
-          .toList(),
+      findings: (json['findings'] as List).map((f) => MedicalFinding.fromJson(f)).toList(),
       recommendations: List<String>.from(json['recommendations']),
       healthScore: json['healthScore'],
     );

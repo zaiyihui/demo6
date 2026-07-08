@@ -165,19 +165,22 @@ class _FamilyListScreenState extends State<FamilyListScreen> {
                 return;
               }
 
-              final success = await _familyService.add(phone, selectedRelation);
               Navigator.pop(context);
+
+              final success = await _familyService.add(phone, selectedRelation);
+
+              if (!mounted) return;
 
               if (success) {
                 await _loadData();
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(this.context).showSnackBar(
                     SnackBar(content: Text('添加成功', style: TextStyle(fontSize: isElderMode ? 16 : 14))),
                   );
                 }
               } else {
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(this.context).showSnackBar(
                     SnackBar(content: Text('添加失败，请检查手机号是否正确', style: TextStyle(fontSize: isElderMode ? 16 : 14))),
                   );
                 }

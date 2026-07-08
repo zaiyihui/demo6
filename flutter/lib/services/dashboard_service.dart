@@ -149,7 +149,7 @@ class DashboardService {
   final ApiService _apiService = ApiService();
 
   Future<DashboardResponse> getDashboard() async {
-    final response = await _apiService.get('/api/v1/dashboard');
+    final response = await _apiService.get('/dashboard');
     final data = response.data;
     if (data['code'] == 0) {
       return DashboardResponse.fromJson(data['data']);

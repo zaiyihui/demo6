@@ -50,11 +50,4 @@ class ApiConstants {
   // 康复进度（使用 /progress 接口）
   static const String recoveryList = '/progress';
   static String recoveryDetail(int id) => '/progress';
-
-  // AI服务配置（腾讯混元大模型）
-  static const String hunyuanEndpoint = 'https://hunyuan.tencentcloudapi.com';
-  static const String hunyuanRegion = 'ap-beijing';
-  static const String hunyuanModel = 'hunyuan-lite';
-  static const String hunyuanAction = 'ChatCompletions';
-  static const String hunyuanVersion = '2023-09-01';
 }

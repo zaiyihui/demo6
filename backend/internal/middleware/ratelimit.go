@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"rehabilitation-assistant/pkg/utils"
 	"sync"
 	"time"
 
@@ -91,10 +92,7 @@ func RateLimitMiddleware(limiter *RateLimiter) gin.HandlerFunc {
 		key := c.ClientIP() + c.Request.URL.Path
 
 		if !limiter.Allow(key) {
-			c.JSON(http.StatusTooManyRequests, ErrorResponse{
-				Code:    429,
-				Message: "请求过于频繁，请稍后再试",
-			})
+			c.JSON(http.StatusTooManyRequests, utils.ErrorResponse(429, "请求过于频繁，请稍后再试"))
 			c.Abort()
 			return
 		}

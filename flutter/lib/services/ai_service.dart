@@ -1,11 +1,81 @@
 import 'dart:convert';
-import 'dart:typed_data';
-import 'dart:math';
 import 'package:dio/dio.dart';
-import 'package:crypto/crypto.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/complication.dart';
-import '../config/api_constants.dart';
+import './encryption_service.dart';
+
+class AIConfig {
+  final String apiEndpoint;
+  final String apiKey;
+  final String modelName;
+  final String systemPrompt;
+
+  const AIConfig({
+    required this.apiEndpoint,
+    required this.apiKey,
+    required this.modelName,
+    required this.systemPrompt,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'apiEndpoint': apiEndpoint,
+      'apiKey': apiKey,
+      'modelName': modelName,
+      'systemPrompt': systemPrompt,
+    };
+  }
+
+  factory AIConfig.fromJson(Map<String, dynamic> json) {
+    return AIConfig(
+      apiEndpoint: json['apiEndpoint'] ?? '',
+      apiKey: json['apiKey'] ?? '',
+      modelName: json['modelName'] ?? 'gpt-3.5-turbo',
+      systemPrompt: json['systemPrompt'] ?? '',
+    );
+  }
+
+  bool get isValid => apiEndpoint.isNotEmpty && apiKey.isNotEmpty;
+}
+
+abstract class AIStorage {
+  Future<void> write({required String key, required String value});
+  Future<String?> read({required String key});
+  Future<void> delete({required String key});
+}
+
+class SecureAIStorage implements AIStorage {
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+
+  @override
+  Future<void> write({required String key, required String value}) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<String?> read({required String key}) => _storage.read(key: key);
+
+  @override
+  Future<void> delete({required String key}) => _storage.delete(key: key);
+}
+
+class MemoryAIStorage implements AIStorage {
+  final Map<String, String> _data = {};
+
+  @override
+  Future<void> write({required String key, required String value}) async {
+    _data[key] = value;
+  }
+
+  @override
+  Future<String?> read({required String key}) async {
+    return _data[key];
+  }
+
+  @override
+  Future<void> delete({required String key}) async {
+    _data.remove(key);
+  }
+}
 
 class AIService {
   static final Dio _dio = Dio(BaseOptions(
@@ -13,15 +83,43 @@ class AIService {
     receiveTimeout: const Duration(seconds: 30),
   ));
 
-  static String? _secretId;
-  static String? _secretKey;
+  static AIStorage _storage = SecureAIStorage();
+  static AIConfig? _config;
 
-  static void setCredentials(String secretId, String secretKey) {
-    _secretId = secretId;
-    _secretKey = secretKey;
+  static const String _encryptionKey = 'ai_config_encryption_key_2024';
+
+  static void setStorage(AIStorage storage) {
+    _storage = storage;
   }
 
-  static bool get hasCredentials => _secretId != null && _secretKey != null;
+  static Future<void> setConfig(AIConfig config) async {
+    _config = config;
+    final jsonStr = jsonEncode(config.toJson());
+    final encryptedStr = EncryptionService.encryptString(jsonStr, secretKey: _encryptionKey);
+    await _storage.write(key: 'ai_config', value: encryptedStr);
+  }
+
+  static Future<void> loadConfig() async {
+    final encryptedStr = await _storage.read(key: 'ai_config');
+    if (encryptedStr != null) {
+      try {
+        final jsonStr = EncryptionService.decryptString(encryptedStr, secretKey: _encryptionKey);
+        if (jsonStr != null) {
+          final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+          _config = AIConfig.fromJson(json);
+        }
+      } catch (e) {
+        _config = null;
+      }
+    }
+  }
+
+  static Future<void> clearConfig() async {
+    _config = null;
+    await _storage.delete(key: 'ai_config');
+  }
+
+  static bool get hasConfig => _config?.isValid ?? false;
 
   static const String _defaultSystemPrompt = '''
 你是一个专业的医学助手，负责分析用户的症状描述和医疗记录，识别潜在的并发症风险。
@@ -50,13 +148,16 @@ class AIService {
 - warning_signs: 需要警惕的症状（数组）
 ''';
 
+  static String get effectiveSystemPrompt =>
+      _config?.systemPrompt.isNotEmpty == true ? _config!.systemPrompt : _defaultSystemPrompt;
+
   static Future<AIComplicationAnalysis?> analyzeComplications({
     required String userDescription,
     required List<String> uploadedFileNames,
     bool hadSurgery = false,
     String? surgeryType,
   }) async {
-    if (!hasCredentials) {
+    if (!hasConfig) {
       return null;
     }
 
@@ -69,29 +170,29 @@ class AIService {
       );
 
       final requestBody = jsonEncode({
-        'Model': ApiConstants.hunyuanModel,
-        'Messages': [
-          {'Role': 'system', 'Content': _defaultSystemPrompt},
-          {'Role': 'user', 'Content': prompt},
+        'model': _config!.modelName,
+        'messages': [
+          {'role': 'system', 'content': effectiveSystemPrompt},
+          {'role': 'user', 'content': prompt},
         ],
-        'MaxTokens': 2000,
-        'Temperature': 0.7,
+        'max_tokens': 2000,
+        'temperature': 0.7,
       });
 
-      final headers = await _buildHeaders(requestBody);
+      final headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ${_config!.apiKey}',
+      };
 
       final response = await _dio.post(
-        ApiConstants.hunyuanEndpoint,
+        _config!.apiEndpoint,
         data: requestBody,
-        options: Options(
-          headers: headers,
-          contentType: 'application/json',
-        ),
+        options: Options(headers: headers),
       );
 
       if (response.statusCode == 200) {
         final result = response.data;
-        final content = result?['Response']?['Choices']?[0]?['Message']?['Content'];
+        final content = result?['choices']?[0]?['message']?['content'];
         if (content != null) {
           return _parseAIResponse(content);
         }
@@ -109,7 +210,7 @@ class AIService {
     bool hadSurgery = false,
     String? surgeryType,
   }) async {
-    if (hasCredentials) {
+    if (hasConfig) {
       final aiResult = await analyzeComplications(
         userDescription: userDescription,
         uploadedFileNames: uploadedFileNames,
@@ -128,6 +229,42 @@ class AIService {
       hadSurgery: hadSurgery,
       surgeryType: surgeryType,
     );
+  }
+
+  static Future<Map<String, dynamic>?> chatCompletion(String message) async {
+    if (!hasConfig) {
+      return null;
+    }
+
+    try {
+      final requestBody = jsonEncode({
+        'model': _config!.modelName,
+        'messages': [
+          {'role': 'user', 'content': message},
+        ],
+        'max_tokens': 2000,
+        'temperature': 0.7,
+      });
+
+      final headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ${_config!.apiKey}',
+      };
+
+      final response = await _dio.post(
+        _config!.apiEndpoint,
+        data: requestBody,
+        options: Options(headers: headers),
+      );
+
+      if (response.statusCode == 200) {
+        return response.data;
+      }
+
+      return null;
+    } catch (e) {
+      return null;
+    }
   }
 
   static String _buildPrompt({
@@ -154,74 +291,6 @@ class AIService {
     prompt += '\n请根据以上信息分析潜在的并发症风险，并提供预防建议。';
 
     return prompt;
-  }
-
-  static Future<Map<String, String>> _buildHeaders(String body) async {
-    final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final date = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    final nonce = _generateNonce();
-
-    final stringToSign = _buildStringToSign(
-      timestamp: timestamp,
-      date: date,
-      body: body,
-      nonce: nonce,
-    );
-
-    final signature = _signString(stringToSign, date);
-
-    return {
-      'Authorization': 'TC3-HMAC-SHA256 Credential=$_secretId/$date/hunyuan/tc3_request, SignedHeaders=content-type;host;x-tc-action;x-tc-timestamp;x-tc-nonce, Signature=$signature',
-      'Content-Type': 'application/json',
-      'Host': 'hunyuan.tencentcloudapi.com',
-      'X-TC-Action': ApiConstants.hunyuanAction,
-      'X-TC-Timestamp': '$timestamp',
-      'X-TC-Nonce': nonce,
-      'X-TC-Version': ApiConstants.hunyuanVersion,
-      'X-TC-Region': ApiConstants.hunyuanRegion,
-    };
-  }
-
-  static String _buildStringToSign({
-    required int timestamp,
-    required String date,
-    required String body,
-    required String nonce,
-  }) {
-    const httpMethod = 'POST';
-    const canonicalUri = '/';
-    const canonicalQueryString = '';
-    final canonicalHeaders = 'content-type:application/json\nhost:hunyuan.tencentcloudapi.com\nx-tc-action:${ApiConstants.hunyuanAction}\nx-tc-nonce:$nonce\nx-tc-timestamp:$timestamp\n';
-    const signedHeaders = 'content-type;host;x-tc-action;x-tc-timestamp;x-tc-nonce';
-    final hashedRequestPayload = sha256.convert(utf8.encode(body)).toString();
-
-    return '$httpMethod\n$canonicalUri\n$canonicalQueryString\n$canonicalHeaders\n$signedHeaders\n$hashedRequestPayload';
-  }
-
-  static String _signString(String stringToSign, String date) {
-    final secretDate = Hmac(sha256, utf8.encode('TC3$_secretKey!'))
-        .convert(utf8.encode(date))
-        .bytes;
-    final secretService = Hmac(sha256, secretDate)
-        .convert(utf8.encode('hunyuan'))
-        .bytes;
-    final secretSigning = Hmac(sha256, secretService)
-        .convert(utf8.encode('tc3_request'))
-        .bytes;
-    final signature = Hmac(sha256, secretSigning)
-        .convert(utf8.encode(stringToSign))
-        .toString();
-
-    return signature;
-  }
-
-  static String _generateNonce() {
-    final random = Random.secure();
-    final bytes = Uint8List(16);
-    for (int i = 0; i < 16; i++) {
-      bytes[i] = random.nextInt(256).toUnsigned(8);
-    }
-    return base64.encode(bytes);
   }
 
   static AIComplicationAnalysis? _parseAIResponse(String content) {

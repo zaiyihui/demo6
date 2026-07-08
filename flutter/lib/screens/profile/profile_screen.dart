@@ -6,6 +6,7 @@ import '../../widgets/effects/liquid_glass.dart';
 import '../../config/theme.dart';
 import '../family/family_list_screen.dart';
 import 'ai_settings_screen.dart';
+import 'backup_dialog.dart';
 
 /// 个人中心页面
 class ProfileScreen extends StatelessWidget {
@@ -25,9 +26,8 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppColors.backgroundGradient,
-        ),
+        decoration: isElderMode ? null : const BoxDecoration(gradient: AppGradients.profileBackground),
+        color: isElderMode ? AppColors.backgroundLight : null,
         child: ListView(
           padding: EdgeInsets.all(isElderMode ? 20 : 16),
           children: [
@@ -96,7 +96,6 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             SizedBox(height: isElderMode ? 24 : 16),
-
             _buildSection(
               context,
               '我的家人',
@@ -111,7 +110,6 @@ class ProfileScreen extends StatelessWidget {
               isElderMode,
             ),
             SizedBox(height: isElderMode ? 24 : 16),
-
             _buildSection(
               context,
               '通用设置',
@@ -137,14 +135,13 @@ class ProfileScreen extends StatelessWidget {
                 _MenuItem(
                   icon: Icons.settings_outlined,
                   title: 'AI设置',
-                  subtitle: '配置腾讯混元API密钥',
+                  subtitle: '配置自定义AI API',
                   onTap: () => _navigateToAISettings(context, isElderMode),
                 ),
               ],
               isElderMode,
             ),
             SizedBox(height: isElderMode ? 24 : 16),
-
             _buildSection(
               context,
               '其他',
@@ -163,7 +160,6 @@ class ProfileScreen extends StatelessWidget {
               isElderMode,
             ),
             SizedBox(height: isElderMode ? 32 : 24),
-
             ElevatedButton(
               onPressed: () => _logout(context, isElderMode),
               style: ElevatedButton.styleFrom(
@@ -210,7 +206,7 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     leading: Icon(item.icon, color: Theme.of(context).primaryColor, size: isElderMode ? 28 : 24),
                     title: Text(item.title, style: TextStyle(fontSize: isElderMode ? 20 : 16)),
-                    subtitle: item.subtitle != null 
+                    subtitle: item.subtitle != null
                         ? Text(item.subtitle!, style: TextStyle(fontSize: isElderMode ? 16 : 12))
                         : null,
                     trailing: Icon(Icons.chevron_right, size: isElderMode ? 28 : 24),
@@ -288,228 +284,199 @@ void _showEditProfileDialog(BuildContext context, bool isElderMode) {
               await userProvider.updateProfile(nickname: nickname);
               if (context.mounted) Navigator.pop(context);
             }
+          },
+          child: Text('保存', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+        ),
+      ],
+    ),
+  );
+}
+
+void _showModeSwitchDialog(BuildContext context, bool isElderMode) {
+  final modeProvider = context.read<ModeProvider>();
+  final currentIsElderMode = modeProvider.isElderMode;
+
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('切换模式', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(height: isElderMode ? 12 : 8),
+          ListTile(
+            contentPadding: EdgeInsets.symmetric(horizontal: isElderMode ? 8 : 0),
+            leading: Icon(
+              currentIsElderMode ? Icons.check_circle : Icons.circle_outlined,
+              color: currentIsElderMode ? Colors.green : null,
+              size: isElderMode ? 32 : 24,
+            ),
+            title: Text('长辈模式', style: TextStyle(fontSize: isElderMode ? 20 : 16)),
+            subtitle: Text('大字体、高对比度、简化界面', style: TextStyle(fontSize: isElderMode ? 16 : 12)),
+            onTap: () async {
+              if (!currentIsElderMode) {
+                Navigator.pop(context);
+                await _confirmModeSwitch(context, '长辈模式', '切换到长辈模式后，字体将变大，界面更简洁，方便长辈操作。', true);
+              }
             },
-            child: Text('保存', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+          ),
+          SizedBox(height: isElderMode ? 12 : 8),
+          ListTile(
+            contentPadding: EdgeInsets.symmetric(horizontal: isElderMode ? 8 : 0),
+            leading: Icon(
+              !currentIsElderMode ? Icons.check_circle : Icons.circle_outlined,
+              color: !currentIsElderMode ? Colors.green : null,
+              size: isElderMode ? 32 : 24,
+            ),
+            title: Text('标准模式', style: TextStyle(fontSize: isElderMode ? 20 : 16)),
+            subtitle: Text('完整功能、常规字体', style: TextStyle(fontSize: isElderMode ? 16 : 12)),
+            onTap: () async {
+              if (currentIsElderMode) {
+                Navigator.pop(context);
+                await _confirmModeSwitch(context, '标准模式', '切换到标准模式后，将恢复完整功能和常规字体大小。', false);
+              }
+            },
           ),
         ],
       ),
-    );
-  }
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('取消', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+        ),
+      ],
+    ),
+  );
+}
 
-  void _showModeSwitchDialog(BuildContext context, bool isElderMode) {
+Future<void> _confirmModeSwitch(
+    BuildContext context, String modeName, String description, bool targetIsElderMode) async {
+  final confirm = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('确认切换到$modeName', style: TextStyle(fontSize: targetIsElderMode ? 22 : 18)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(description, style: TextStyle(fontSize: targetIsElderMode ? 18 : 16)),
+          SizedBox(height: targetIsElderMode ? 20 : 16),
+          Text('确定要切换吗？', style: TextStyle(fontSize: targetIsElderMode ? 18 : 16)),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text('取消', style: TextStyle(fontSize: targetIsElderMode ? 18 : 16)),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text('确定', style: TextStyle(fontSize: targetIsElderMode ? 18 : 16)),
+        ),
+      ],
+    ),
+  );
+
+  if (confirm == true && context.mounted) {
     final modeProvider = context.read<ModeProvider>();
-    final currentIsElderMode = modeProvider.isElderMode;
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('切换模式', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(height: isElderMode ? 12 : 8),
-            ListTile(
-              contentPadding: EdgeInsets.symmetric(horizontal: isElderMode ? 8 : 0),
-              leading: Icon(
-                currentIsElderMode ? Icons.check_circle : Icons.circle_outlined,
-                color: currentIsElderMode ? Colors.green : null,
-                size: isElderMode ? 32 : 24,
-              ),
-              title: Text('长辈模式', style: TextStyle(fontSize: isElderMode ? 20 : 16)),
-              subtitle: Text('大字体、高对比度、简化界面', style: TextStyle(fontSize: isElderMode ? 16 : 12)),
-              onTap: () async {
-                if (!currentIsElderMode) {
-                  Navigator.pop(context);
-                  await _confirmModeSwitch(context, '长辈模式', '切换到长辈模式后，字体将变大，界面更简洁，方便长辈操作。', isElderMode);
-                }
-              },
-            ),
-            SizedBox(height: isElderMode ? 12 : 8),
-            ListTile(
-              contentPadding: EdgeInsets.symmetric(horizontal: isElderMode ? 8 : 0),
-              leading: Icon(
-                !currentIsElderMode ? Icons.check_circle : Icons.circle_outlined,
-                color: !currentIsElderMode ? Colors.green : null,
-                size: isElderMode ? 32 : 24,
-              ),
-              title: Text('标准模式', style: TextStyle(fontSize: isElderMode ? 20 : 16)),
-              subtitle: Text('完整功能、常规字体', style: TextStyle(fontSize: isElderMode ? 16 : 12)),
-              onTap: () async {
-                if (currentIsElderMode) {
-                  Navigator.pop(context);
-                  await _confirmModeSwitch(context, '标准模式', '切换到标准模式后，将恢复完整功能和常规字体大小。', isElderMode);
-                }
-              },
-            ),
-          ],
+    await modeProvider.toggleMode();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('已成功切换到$modeName', style: TextStyle(fontSize: targetIsElderMode ? 18 : 16)),
+          duration: const Duration(seconds: 2),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('取消', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _confirmModeSwitch(BuildContext context, String modeName, String description, bool isElderMode) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('确认切换到$modeName', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(description, style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-            SizedBox(height: isElderMode ? 20 : 16),
-            Text('确定要切换吗？', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text('取消', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text('确定', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && context.mounted) {
-      final modeProvider = context.read<ModeProvider>();
-      await modeProvider.toggleMode();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('已成功切换到$modeName', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      }
+      );
     }
   }
+}
 
-  void _showNotificationSettings(BuildContext context, bool isElderMode) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('消息提醒', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SwitchListTile(
-              title: Text('用药提醒', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-              value: true,
-              onChanged: (value) {},
-            ),
-            SwitchListTile(
-              title: Text('任务提醒', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-              value: true,
-              onChanged: (value) {},
-            ),
-            SwitchListTile(
-              title: Text('复查提醒', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-              value: true,
-              onChanged: (value) {},
-            ),
-          ],
+void _showNotificationSettings(BuildContext context, bool isElderMode) {
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('消息提醒', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SwitchListTile(
+            title: Text('用药提醒', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+            value: true,
+            onChanged: (value) {},
+          ),
+          SwitchListTile(
+            title: Text('任务提醒', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+            value: true,
+            onChanged: (value) {},
+          ),
+          SwitchListTile(
+            title: Text('复查提醒', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+            value: true,
+            onChanged: (value) {},
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('关闭', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('关闭', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
+}
 
-  void _showBackupDialog(BuildContext context, bool isElderMode) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('数据备份', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('上次备份时间: 2024-01-01 00:00', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-            SizedBox(height: isElderMode ? 20 : 16),
-            Text('您的康复数据已自动备份到云端', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ],
+void _showBackupDialog(BuildContext context, bool isElderMode) {
+  showDialog(
+    context: context,
+    builder: (context) => BackupDialog(isElderMode: isElderMode),
+  );
+}
+
+void _showHelpDialog(BuildContext context, bool isElderMode) {
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('帮助与反馈', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
+      content: Text('如有问题或建议，请联系客服', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('关闭', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('关闭', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('备份功能开发中', style: TextStyle(fontSize: isElderMode ? 18 : 16))),
-              );
-            },
-            child: Text('立即备份', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-        ],
-      ),
-    );
+      ],
+    ),
+  );
+}
+
+void _showAboutDialog(BuildContext context) {
+  showAboutDialog(
+    context: context,
+    applicationName: '康复陪伴助手',
+    applicationVersion: '1.0.0',
+    applicationLegalese: '© 2024 康复陪伴助手',
+  );
+}
+
+Future<void> _logout(BuildContext context, bool isElderMode) async {
+  final confirm = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('退出登录', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
+      content: Text('确定要退出登录吗？', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text('取消', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text('退出', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+        ),
+      ],
+    ),
+  );
+
+  if (confirm == true && context.mounted) {
+    await context.read<UserProvider>().logout();
   }
-
-  void _showHelpDialog(BuildContext context, bool isElderMode) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('帮助与反馈', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
-        content: Text('如有问题或建议，请联系客服', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('关闭', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAboutDialog(BuildContext context) {
-    showAboutDialog(
-      context: context,
-      applicationName: '康复陪伴助手',
-      applicationVersion: '1.0.0',
-      applicationLegalese: '© 2024 康复陪伴助手',
-    );
-  }
-
-  Future<void> _logout(BuildContext context, bool isElderMode) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('退出登录', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
-        content: Text('确定要退出登录吗？', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text('取消', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text('退出', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && context.mounted) {
-      await context.read<UserProvider>().logout();
-    }
-  }
-
-
-
-
+}

@@ -47,3 +47,21 @@ func (s *SymptomRecord) ToResponse() *SymptomRecordResponse {
 		CreatedAt:   s.CreatedAt,
 	}
 }
+
+// SymptomStats 症状统计数据
+type SymptomStats struct {
+	TotalCount    int                    `json:"total_count"`
+	Recent7Days   int                    `json:"recent_7_days"`
+	Recent30Days  int                    `json:"recent_30_days"`
+	SeverityStats map[string]int         `json:"severity_stats"`
+	SymptomCounts map[string]int         `json:"symptom_counts"`
+	TrendData     []SymptomTrendItem     `json:"trend_data"`
+	BodyPartStats map[string]int         `json:"body_part_stats"`
+}
+
+// SymptomTrendItem 症状趋势数据项
+type SymptomTrendItem struct {
+	Date   string `json:"date"`
+	Count  int    `json:"count"`
+	Level  int    `json:"level"`
+}

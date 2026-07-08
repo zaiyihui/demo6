@@ -521,7 +521,9 @@ class ReportDetailScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () async {
-              await context.read<ReportProvider>().deleteReport(report.id);
+              final reportProvider = context.read<ReportProvider>();
+              final reportId = report.id;
+              await reportProvider.deleteReport(reportId);
               if (context.mounted) {
                 Navigator.pop(context);
                 Navigator.pop(context);

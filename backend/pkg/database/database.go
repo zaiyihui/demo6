@@ -58,5 +58,6 @@ func AutoMigrate(db *gorm.DB) error {
 		&model.RehabilitationProgress{},
 		&model.FamilyBinding{},
 		&model.SurgeryRecord{},
+		&model.BackupRecord{},
 	)
 }

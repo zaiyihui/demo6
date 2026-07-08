@@ -17,10 +17,13 @@ class _MedicalDetailScreenState extends State<MedicalDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadData();
+    });
   }
 
   Future<void> _loadData() async {
+    if (!mounted) return;
     await context.read<MedicalProvider>().loadRecordDetail(widget.recordId);
   }
 

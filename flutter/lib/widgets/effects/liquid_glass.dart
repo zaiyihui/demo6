@@ -2,51 +2,40 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../config/theme.dart';
 
-Color _withAlpha(Color color, double alpha) {
-  return Color.fromRGBO(
-    (color.r * 255.0).round().clamp(0, 255),
-    (color.g * 255.0).round().clamp(0, 255),
-    (color.b * 255.0).round().clamp(0, 255),
-    alpha,
-  );
-}
-
 class LiquidGlass extends StatefulWidget {
   final Widget child;
   final double borderRadius;
-  final double blur;
   final Color backgroundColor;
   final double borderWidth;
   final Color borderColor;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
   final double elevation;
-  final Gradient? shimmerGradient;
   final bool isElderMode;
-  final bool enableShimmer;
+  final bool enableBlur;
+  final double sigmaX;
+  final double sigmaY;
   final bool enableHighlight;
-  final bool enableRefraction;
-  final bool enableCaustics;
-  final bool enableBreathing;
+  final bool enableDispersion;
+  final bool enableHoverEffect;
 
   const LiquidGlass({
     super.key,
     required this.child,
-    this.borderRadius = 16.0,
-    this.blur = 20.0,
-    this.backgroundColor = AppColors.glassWhiteMedium,
+    this.borderRadius = 20.0,
+    this.backgroundColor = AppColors.glassWhiteLight,
     this.borderWidth = 1.0,
-    this.borderColor = AppColors.glassBorderMedium,
+    this.borderColor = AppColors.glassBorderLight,
     this.padding = const EdgeInsets.all(16.0),
     this.margin = EdgeInsets.zero,
-    this.elevation = 4.0,
-    this.shimmerGradient,
+    this.elevation = 8.0,
     this.isElderMode = false,
-    this.enableShimmer = true,
+    this.enableBlur = true,
+    this.sigmaX = 20.0,
+    this.sigmaY = 20.0,
     this.enableHighlight = true,
-    this.enableRefraction = true,
-    this.enableCaustics = true,
-    this.enableBreathing = true,
+    this.enableDispersion = true,
+    this.enableHoverEffect = false,
   });
 
   factory LiquidGlass.elderMode({
@@ -58,18 +47,16 @@ class LiquidGlass extends StatefulWidget {
   }) {
     return LiquidGlass(
       borderRadius: borderRadius,
-      blur: 0.0,
       padding: padding,
       margin: margin,
       backgroundColor: Colors.white,
       borderWidth: 2.0,
-      borderColor: _withAlpha(borderColor, 0.3),
+      borderColor: borderColor.withValues(alpha: 0.3),
       isElderMode: true,
-      enableShimmer: false,
-      enableHighlight: true,
-      enableRefraction: false,
-      enableCaustics: false,
-      enableBreathing: false,
+      enableBlur: false,
+      enableHighlight: false,
+      enableDispersion: false,
+      enableHoverEffect: false,
       child: child,
     );
   }
@@ -78,319 +65,127 @@ class LiquidGlass extends StatefulWidget {
   State<LiquidGlass> createState() => _LiquidGlassState();
 }
 
-class _LiquidGlassState extends State<LiquidGlass> with TickerProviderStateMixin {
-  late AnimationController _shimmerController;
-  late Animation<double> _shimmerAnimation;
-  late AnimationController _breathingController;
-  late Animation<double> _breathingAnimation;
-  bool _isLowPerformanceMode = false;
-
-  bool _checkPerformanceMode(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final pixelRatio = mediaQuery.devicePixelRatio;
-    final size = mediaQuery.size;
-    final screenArea = size.width * size.height * pixelRatio * pixelRatio;
-    return screenArea > 10000000 || pixelRatio >= 3.0;
-  }
-
-  Duration _getAnimationDuration(Duration baseDuration) {
-    if (_isLowPerformanceMode) {
-      return Duration(milliseconds: baseDuration.inMilliseconds ~/ 2);
-    }
-    return baseDuration;
-  }
+class _LiquidGlassState extends State<LiquidGlass> with SingleTickerProviderStateMixin {
+  late AnimationController _hoverController;
+  late Animation<double> _scaleAnimation;
 
   @override
   void initState() {
     super.initState();
-    _shimmerController = AnimationController(
-      duration: const Duration(seconds: 3),
+    _hoverController = AnimationController(
+      duration: const Duration(milliseconds: 200),
       vsync: this,
-    )..repeat();
-
-    _shimmerAnimation = Tween<double>(begin: -1.0, end: 2.0).animate(
-      CurvedAnimation(parent: _shimmerController, curve: Curves.linear),
     );
-
-    _breathingController = AnimationController(
-      duration: const Duration(seconds: 4),
-      vsync: this,
-    )..repeat(reverse: true);
-
-    _breathingAnimation = Tween<double>(begin: 0.98, end: 1.02).animate(
-      CurvedAnimation(parent: _breathingController, curve: Curves.easeInOut),
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.05).animate(
+      CurvedAnimation(
+        parent: _hoverController,
+        curve: const ElasticOutCurve(0.5),
+      ),
     );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final wasLowPerformance = _isLowPerformanceMode;
-    _isLowPerformanceMode = _checkPerformanceMode(context);
-    if (wasLowPerformance != _isLowPerformanceMode) {
-      _shimmerController.duration = _getAnimationDuration(const Duration(seconds: 3));
-      _breathingController.duration = _getAnimationDuration(const Duration(seconds: 4));
-    }
   }
 
   @override
   void dispose() {
-    _shimmerController.dispose();
-    _breathingController.dispose();
+    _hoverController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.isElderMode) {
-      return Container(
-        margin: widget.margin,
-        padding: widget.padding,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(widget.borderRadius),
-          color: Colors.white,
-          border: Border.all(
-            width: widget.borderWidth * 1.5,
-            color: widget.borderColor,
-          ),
+    final effectiveBackgroundColor = widget.isElderMode ? Colors.white : widget.backgroundColor;
+
+    final effectiveBorderColor = widget.isElderMode ? widget.borderColor : widget.borderColor;
+
+    final List<BoxShadow> shadows = [];
+
+    if (widget.elevation > 0 && !widget.isElderMode) {
+      shadows.addAll([
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.12),
+          blurRadius: widget.elevation * 2.5,
+          offset: Offset(0, widget.elevation),
+          spreadRadius: -2,
         ),
-        child: widget.child,
-      );
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.06),
+          blurRadius: widget.elevation * 1.5,
+          offset: const Offset(0, 4),
+        ),
+      ]);
     }
 
-    return Container(
+    if (widget.enableDispersion && !widget.isElderMode) {
+      shadows.addAll([
+        BoxShadow(
+          color: Colors.blue.withValues(alpha: 0.08),
+          blurRadius: 8,
+          offset: const Offset(-2, -2),
+        ),
+        BoxShadow(
+          color: Colors.purple.withValues(alpha: 0.06),
+          blurRadius: 8,
+          offset: const Offset(2, 2),
+        ),
+      ]);
+    }
+
+    Widget glassContent = Container(
       margin: widget.margin,
-      child: ClipRRect(
+      padding: widget.padding,
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(widget.borderRadius),
+        color: effectiveBackgroundColor,
+        border: Border.all(
+          width: widget.isElderMode ? widget.borderWidth * 1.5 : widget.borderWidth,
+          color: effectiveBorderColor,
+        ),
+        gradient: widget.enableHighlight && !widget.isElderMode
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: 0.9),
+                  Colors.white.withValues(alpha: 0.5),
+                  Colors.white.withValues(alpha: 0.3),
+                ],
+                stops: const [0.0, 0.5, 1.0],
+              )
+            : null,
+        boxShadow: shadows,
+      ),
+      child: widget.enableBlur && !widget.isElderMode
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: widget.sigmaX, sigmaY: widget.sigmaY),
+                child: widget.child,
+              ),
+            )
+          : widget.child,
+    );
+
+    if (widget.enableHoverEffect && !widget.isElderMode) {
+      glassContent = MouseRegion(
+        onEnter: (_) {
+          _hoverController.forward();
+        },
+        onExit: (_) {
+          _hoverController.reverse();
+        },
         child: AnimatedBuilder(
-          animation: _breathingAnimation,
+          animation: _scaleAnimation,
           builder: (context, child) {
             return Transform.scale(
-              scale: widget.enableBreathing ? _breathingAnimation.value : 1.0,
+              scale: _scaleAnimation.value,
               child: child,
             );
           },
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(widget.borderRadius),
-              color: widget.backgroundColor,
-              border: Border.all(width: widget.borderWidth, color: widget.borderColor),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.glassShadowDark,
-                  blurRadius: widget.elevation * 6,
-                  offset: Offset(0, widget.elevation * 2),
-                ),
-                BoxShadow(
-                  color: _withAlpha(AppColors.glassShadowMedium, 0.6),
-                  blurRadius: widget.elevation * 3,
-                  offset: Offset(0, widget.elevation),
-                  spreadRadius: -widget.elevation * 0.5,
-                ),
-                BoxShadow(
-                  color: _withAlpha(Colors.white, 0.4),
-                  blurRadius: widget.elevation * 4,
-                  offset: Offset(0, widget.elevation),
-                  spreadRadius: widget.elevation * 0.5,
-                ),
-              ],
-            ),
-            child: Stack(
-              children: [
-                if (widget.enableShimmer)
-                  AnimatedBuilder(
-                    animation: _shimmerAnimation,
-                    builder: (context, child) {
-                      return Positioned.fill(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(widget.borderRadius),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment(_shimmerAnimation.value - 1, 0),
-                                end: Alignment(_shimmerAnimation.value + 1, 0),
-                                colors: [
-                                  Colors.transparent,
-                                  _withAlpha(Colors.white, 0.4),
-                                  _withAlpha(Colors.white, 0.1),
-                                  Colors.transparent,
-                                ],
-                                stops: const [0.0, 0.3, 0.5, 1.0],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                if (widget.enableHighlight)
-                  Positioned(
-                    top: widget.borderRadius * 0.2,
-                    right: widget.borderRadius * 0.6,
-                    child: _CornerHighlight(size: widget.borderRadius * 0.5, opacity: 0.7),
-                  ),
-                Padding(padding: widget.padding, child: widget.child),
-              ],
-            ),
-          ),
+          child: glassContent,
         ),
-      ),
-    );
-  }
-}
+      );
+    }
 
-class _RefractionEdge extends StatelessWidget {
-  final double borderRadius;
-  final double blur;
-
-  const _RefractionEdge({required this.borderRadius, required this.blur});
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blur * 0.6, sigmaY: blur * 0.6),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment.center,
-              radius: 1.3,
-              colors: [Colors.transparent, _withAlpha(Colors.white, 0.08), _withAlpha(Colors.white, 0.15)],
-              stops: const [0.0, 0.6, 1.0],
-            ),
-            borderRadius: BorderRadius.circular(borderRadius),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CornerHighlight extends StatelessWidget {
-  final double size;
-  final double opacity;
-
-  const _CornerHighlight({required this.size, required this.opacity});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [
-            _withAlpha(Colors.white, opacity),
-            _withAlpha(Colors.white, opacity * 0.6),
-            _withAlpha(Colors.white, 0)
-          ],
-          stops: const [0.0, 0.3, 1.0],
-        ),
-        boxShadow: [
-          BoxShadow(color: _withAlpha(Colors.white, opacity * 0.9), blurRadius: size, spreadRadius: size * 0.3)
-        ],
-      ),
-    );
-  }
-}
-
-class _CausticsEffect extends StatelessWidget {
-  final double borderRadius;
-
-  const _CausticsEffect({required this.borderRadius});
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-        painter: _CausticsPainter(borderRadius: borderRadius, color: _withAlpha(AppColors.primaryGreen, 0.05)));
-  }
-}
-
-class _CausticsPainter extends CustomPainter {
-  final double borderRadius;
-  final Color color;
-
-  _CausticsPainter({required this.borderRadius, required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
-    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(borderRadius));
-
-    final topGradient = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [_withAlpha(color, 0.2), Colors.transparent],
-      stops: const [0.0, 0.4],
-    );
-    final topRect = Rect.fromLTWH(0, 0, size.width, borderRadius * 2.5);
-    final topPaint = Paint()
-      ..shader = topGradient.createShader(topRect)
-      ..blendMode = BlendMode.srcOver;
-
-    canvas.save();
-    canvas.clipRRect(rrect);
-    canvas.drawRect(topRect, topPaint);
-
-    final leftGradient = LinearGradient(
-      begin: Alignment.centerLeft,
-      end: Alignment.centerRight,
-      colors: [_withAlpha(color, 0.12), Colors.transparent],
-      stops: const [0.0, 0.3],
-    );
-    final leftRect = Rect.fromLTWH(0, 0, borderRadius * 2, size.height);
-    final leftPaint = Paint()
-      ..shader = leftGradient.createShader(leftRect)
-      ..blendMode = BlendMode.srcOver;
-    canvas.drawRect(leftRect, leftPaint);
-
-    final bottomGradient = LinearGradient(
-      begin: Alignment.bottomCenter,
-      end: Alignment.topCenter,
-      colors: [_withAlpha(Colors.black, 0.05), Colors.transparent],
-      stops: const [0.0, 0.2],
-    );
-    final bottomRect = Rect.fromLTWH(0, size.height - borderRadius * 1.5, size.width, borderRadius * 1.5);
-    final bottomPaint = Paint()
-      ..shader = bottomGradient.createShader(bottomRect)
-      ..blendMode = BlendMode.srcOver;
-    canvas.drawRect(bottomRect, bottomPaint);
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _GlassShine extends StatelessWidget {
-  final double borderRadius;
-  final double intensity;
-
-  const _GlassShine({required this.borderRadius, required this.intensity});
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(borderRadius),
-          gradient: LinearGradient(
-            begin: const Alignment(-1.5, -1.5),
-            end: const Alignment(0.8, 0.8),
-            colors: [
-              _withAlpha(Colors.white, intensity * 2.5),
-              _withAlpha(Colors.white, intensity * 1.5),
-              _withAlpha(Colors.white, intensity),
-              _withAlpha(Colors.white, 0),
-            ],
-            stops: const [0.0, 0.2, 0.5, 0.8],
-          ),
-        ),
-      ),
-    );
+    return glassContent;
   }
 }
 
@@ -399,10 +194,10 @@ class LiquidGlassCard extends StatelessWidget {
   final bool isElderMode;
   final Color? borderColor;
   final EdgeInsetsGeometry? margin;
-  final bool enableShimmer;
   final EdgeInsetsGeometry? padding;
   final Color? backgroundColor;
   final double? borderRadius;
+  final bool enableHoverEffect;
 
   const LiquidGlassCard({
     super.key,
@@ -410,27 +205,27 @@ class LiquidGlassCard extends StatelessWidget {
     this.isElderMode = false,
     this.borderColor,
     this.margin,
-    this.enableShimmer = true,
     this.padding,
     this.backgroundColor,
     this.borderRadius,
+    this.enableHoverEffect = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return LiquidGlass(
-      borderRadius: borderRadius ?? (isElderMode ? 24.0 : 16.0),
-      blur: isElderMode ? 0.0 : 25.0,
+      borderRadius: borderRadius ?? (isElderMode ? 24.0 : 20.0),
       padding: padding ?? EdgeInsets.all(isElderMode ? 24.0 : 16.0),
       margin: margin ?? EdgeInsets.zero,
-      backgroundColor: backgroundColor ?? (isElderMode ? Colors.white : AppColors.glassWhiteMedium),
+      backgroundColor: backgroundColor ?? (isElderMode ? Colors.white : AppColors.glassWhiteLight),
       borderWidth: isElderMode ? 2.0 : 1.0,
-      borderColor: borderColor ?? AppColors.glassBorderMedium,
+      borderColor:
+          borderColor ?? (isElderMode ? AppColors.primaryGreenDark.withValues(alpha: 0.3) : AppColors.glassBorderLight),
       isElderMode: isElderMode,
-      enableShimmer: enableShimmer && !isElderMode,
-      enableHighlight: true,
-      enableBreathing: !isElderMode,
-      shimmerGradient: isElderMode ? null : AppColors.shimmerGradient,
+      enableBlur: !isElderMode,
+      sigmaX: isElderMode ? 0 : 20,
+      sigmaY: isElderMode ? 0 : 20,
+      enableHoverEffect: enableHoverEffect && !isElderMode,
       child: child,
     );
   }
@@ -446,7 +241,7 @@ class LiquidGlassButton extends StatefulWidget {
   final String? text;
   final Color? textColor;
   final Widget? icon;
-  final Color? backgroundColor;
+  final bool enableHoverEffect;
 
   const LiquidGlassButton({
     super.key,
@@ -454,12 +249,12 @@ class LiquidGlassButton extends StatefulWidget {
     required this.onPressed,
     this.isElderMode = false,
     this.color,
-    this.borderRadius = 12.0,
+    this.borderRadius = 16.0,
     this.isDisabled = false,
     this.text,
     this.textColor,
     this.icon,
-    this.backgroundColor,
+    this.enableHoverEffect = true,
   });
 
   factory LiquidGlassButton.text({
@@ -469,30 +264,36 @@ class LiquidGlassButton extends StatefulWidget {
     bool isElderMode = false,
     Color? backgroundColor,
     Color textColor = Colors.white,
-    double borderRadius = 12.0,
+    double borderRadius = 16.0,
     bool isDisabled = false,
     Widget? icon,
+    bool enableHoverEffect = true,
   }) {
     return LiquidGlassButton(
       key: key,
       onPressed: onPressed,
       isElderMode: isElderMode,
       color: backgroundColor,
-      backgroundColor: backgroundColor,
       textColor: textColor,
       borderRadius: borderRadius,
       isDisabled: isDisabled,
       icon: icon,
-      text: text,
+      enableHoverEffect: enableHoverEffect,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icon != null) ...[icon, const SizedBox(width: 8)],
           Flexible(
-            child: Text(text,
-                style: TextStyle(fontSize: isElderMode ? 20 : 15, fontWeight: FontWeight.w600, color: textColor),
-                overflow: TextOverflow.ellipsis),
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: isElderMode ? 20 : 15,
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -503,9 +304,31 @@ class LiquidGlassButton extends StatefulWidget {
   State<LiquidGlassButton> createState() => _LiquidGlassButtonState();
 }
 
-class _LiquidGlassButtonState extends State<LiquidGlassButton> {
-  bool _isHovered = false;
+class _LiquidGlassButtonState extends State<LiquidGlassButton> with SingleTickerProviderStateMixin {
   bool _isPressed = false;
+  late AnimationController _hoverController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _hoverController = AnimationController(
+      duration: const Duration(milliseconds: 150),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.05).animate(
+      CurvedAnimation(
+        parent: _hoverController,
+        curve: const ElasticOutCurve(0.5),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _hoverController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -513,68 +336,76 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton> {
     final buttonColor = widget.color ?? theme.colorScheme.primary;
     final isDisabled = widget.isDisabled || widget.onPressed == null;
 
-    if (widget.isElderMode) {
-      return MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: GestureDetector(
-          onTapDown: isDisabled ? null : (_) => setState(() => _isPressed = true),
-          onTapUp: isDisabled
-              ? null
-              : (_) {
-                  setState(() => _isPressed = false);
-                  widget.onPressed?.call();
-                },
-          onTapCancel: isDisabled ? null : () => setState(() => _isPressed = false),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
+    return GestureDetector(
+      onTapDown: (_) {
+        if (!isDisabled) setState(() => _isPressed = true);
+      },
+      onTapUp: (_) {
+        setState(() => _isPressed = false);
+      },
+      onTapCancel: () {
+        setState(() => _isPressed = false);
+      },
+      onTap: isDisabled ? null : widget.onPressed,
+      child: MouseRegion(
+        onEnter: (_) {
+          if (!isDisabled && widget.enableHoverEffect) {
+            _hoverController.forward();
+          }
+        },
+        onExit: (_) {
+          if (widget.enableHoverEffect) {
+            _hoverController.reverse();
+          }
+        },
+        child: AnimatedBuilder(
+          animation: _scaleAnimation,
+          builder: (context, child) {
+            final scale = _isPressed ? 0.98 : _scaleAnimation.value;
+            return Transform.scale(
+              scale: scale,
+              child: child,
+            );
+          },
+          child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(widget.borderRadius * 1.5),
-              color: widget.isDisabled
-                  ? _withAlpha(AppColors.textHint, 0.3)
-                  : (_isPressed ? _withAlpha(buttonColor, 0.9) : buttonColor),
+              borderRadius: BorderRadius.circular(widget.isElderMode ? widget.borderRadius * 1.5 : widget.borderRadius),
+              gradient: !isDisabled && !widget.isElderMode
+                  ? LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        buttonColor,
+                        buttonColor.withValues(alpha: 0.85),
+                        buttonColor.withValues(alpha: 0.7),
+                      ],
+                      stops: const [0.0, 0.5, 1.0],
+                    )
+                  : null,
+              color: isDisabled ? AppColors.textHint.withValues(alpha: 0.3) : (widget.isElderMode ? buttonColor : null),
+              boxShadow: !isDisabled && !widget.isElderMode
+                  ? [
+                      BoxShadow(
+                        color: buttonColor.withValues(alpha: 0.3),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                        spreadRadius: -2,
+                      ),
+                      BoxShadow(
+                        color: buttonColor.withValues(alpha: 0.15),
+                        blurRadius: 8,
+                        offset: const Offset(-2, -2),
+                      ),
+                    ]
+                  : null,
             ),
             child: Padding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: widget.isElderMode ? 32.0 : 20.0, vertical: widget.isElderMode ? 20.0 : 12.0),
-                child: widget.child),
-          ),
-        ),
-      );
-    }
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTapDown: isDisabled ? null : (_) => setState(() => _isPressed = true),
-        onTapUp: isDisabled
-            ? null
-            : (_) {
-                setState(() => _isPressed = false);
-                widget.onPressed?.call();
-              },
-        onTapCancel: isDisabled ? null : () => setState(() => _isPressed = false),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          child: LiquidGlass(
-            borderRadius: widget.borderRadius,
-            blur: _isHovered ? 20.0 : 15.0,
-            padding: EdgeInsets.symmetric(
-                horizontal: widget.isElderMode ? 32.0 : 20.0, vertical: widget.isElderMode ? 20.0 : 12.0),
-            backgroundColor: _withAlpha(buttonColor, _isPressed ? 0.2 : (_isHovered ? 0.15 : 0.1)),
-            borderColor: _withAlpha(buttonColor, _isHovered ? 0.5 : 0.3),
-            elevation: _isHovered ? 8.0 : 5.0,
-            enableShimmer: _isHovered,
-            enableHighlight: true,
-            enableBreathing: !isDisabled,
-            shimmerGradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [_withAlpha(Colors.white, _isHovered ? 0.9 : 0.8), Colors.transparent]),
-            child: widget.child,
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.isElderMode ? 32.0 : 20.0,
+                vertical: widget.isElderMode ? 20.0 : 12.0,
+              ),
+              child: widget.child,
+            ),
           ),
         ),
       ),
@@ -587,88 +418,105 @@ class LiquidGlassIconButton extends StatefulWidget {
   final VoidCallback onPressed;
   final bool isElderMode;
   final Color? color;
+  final bool enableHoverEffect;
 
-  const LiquidGlassIconButton(
-      {super.key, required this.icon, required this.onPressed, this.isElderMode = false, this.color});
+  const LiquidGlassIconButton({
+    super.key,
+    required this.icon,
+    required this.onPressed,
+    this.isElderMode = false,
+    this.color,
+    this.enableHoverEffect = true,
+  });
 
   @override
   State<LiquidGlassIconButton> createState() => _LiquidGlassIconButtonState();
 }
 
-class _LiquidGlassIconButtonState extends State<LiquidGlassIconButton> {
-  bool _isHovered = false;
+class _LiquidGlassIconButtonState extends State<LiquidGlassIconButton> with SingleTickerProviderStateMixin {
   bool _isPressed = false;
+  late AnimationController _hoverController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _hoverController = AnimationController(
+      duration: const Duration(milliseconds: 150),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.1).animate(
+      CurvedAnimation(
+        parent: _hoverController,
+        curve: const ElasticOutCurve(0.5),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _hoverController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final iconColor = widget.color ?? Theme.of(context).colorScheme.primary;
 
-    if (widget.isElderMode) {
-      return MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: GestureDetector(
-          onTapDown: (_) => setState(() => _isPressed = true),
-          onTapUp: (_) {
-            setState(() => _isPressed = false);
-            widget.onPressed();
-          },
-          onTapCancel: () => setState(() => _isPressed = false),
-          child: AnimatedScale(
-            scale: _isPressed ? 0.95 : (_isHovered ? 1.05 : 1.0),
-            duration: const Duration(milliseconds: 150),
-            curve: Curves.easeOutCubic,
-            child: Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white,
-                border: Border.all(color: _withAlpha(iconColor, _isHovered ? 0.5 : 0.3), width: 2),
-                boxShadow: [
-                  BoxShadow(
-                      color: _withAlpha(Colors.black, _isHovered ? 0.2 : 0.1),
-                      blurRadius: _isHovered ? 20 : 14,
-                      offset: Offset(0, _isPressed ? 2 : (_isHovered ? 8 : 5))),
-                  BoxShadow(color: _withAlpha(Colors.white, 0.6), blurRadius: 10, offset: const Offset(0, -3)),
-                ],
-              ),
-              child: Padding(
-                  padding: EdgeInsets.all(widget.isElderMode ? 16.0 : 12.0),
-                  child: Icon(widget.icon, size: widget.isElderMode ? 36.0 : 28.0, color: iconColor)),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _isPressed = true),
-        onTapUp: (_) {
-          setState(() => _isPressed = false);
-          widget.onPressed();
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) => setState(() => _isPressed = false),
+      onTapCancel: () => setState(() => _isPressed = false),
+      onTap: widget.onPressed,
+      child: MouseRegion(
+        onEnter: (_) {
+          if (widget.enableHoverEffect) {
+            _hoverController.forward();
+          }
         },
-        onTapCancel: () => setState(() => _isPressed = false),
-        child: AnimatedScale(
-          scale: _isPressed ? 0.95 : (_isHovered ? 1.08 : 1.0),
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOutCubic,
-          child: LiquidGlass(
-            borderRadius: 16.0,
-            blur: _isHovered ? 20.0 : 15.0,
-            padding: EdgeInsets.all(widget.isElderMode ? 16.0 : 12.0),
-            backgroundColor: _withAlpha(Colors.white, _isHovered ? 0.7 : 0.55),
-            borderColor: _withAlpha(iconColor, _isHovered ? 0.4 : 0.25),
-            elevation: _isHovered ? 8.0 : 5.0,
-            enableShimmer: _isHovered,
-            enableHighlight: true,
-            enableBreathing: true,
-            shimmerGradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [_withAlpha(Colors.white, _isHovered ? 0.9 : 0.8), Colors.transparent]),
-            child: Icon(widget.icon, size: widget.isElderMode ? 36.0 : 24.0, color: iconColor),
+        onExit: (_) {
+          if (widget.enableHoverEffect) {
+            _hoverController.reverse();
+          }
+        },
+        child: AnimatedBuilder(
+          animation: _scaleAnimation,
+          builder: (context, child) {
+            final scale = _isPressed ? 0.95 : _scaleAnimation.value;
+            return Transform.scale(
+              scale: scale,
+              child: child,
+            );
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: widget.isElderMode ? Colors.white : AppColors.glassWhiteLight,
+              border: Border.all(color: iconColor.withValues(alpha: 0.3), width: widget.isElderMode ? 2 : 1),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: widget.isElderMode ? 14 : 12,
+                  offset: const Offset(0, 4),
+                ),
+                if (!widget.isElderMode)
+                  BoxShadow(
+                    color: Colors.blue.withValues(alpha: 0.06),
+                    blurRadius: 6,
+                    offset: const Offset(-2, -2),
+                  ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(100),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: widget.isElderMode ? 0 : 8, sigmaY: widget.isElderMode ? 0 : 8),
+                child: Padding(
+                  padding: EdgeInsets.all(widget.isElderMode ? 16.0 : 12.0),
+                  child: Icon(widget.icon, size: widget.isElderMode ? 36.0 : 24.0, color: iconColor),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -682,26 +530,215 @@ class LiquidGlassContainer extends StatelessWidget {
   final bool isElderMode;
   final double? width;
   final double? height;
+  final bool enableHoverEffect;
 
-  const LiquidGlassContainer(
-      {super.key, required this.child, this.borderRadius = 24.0, this.isElderMode = false, this.width, this.height});
+  const LiquidGlassContainer({
+    super.key,
+    required this.child,
+    this.borderRadius = 24.0,
+    this.isElderMode = false,
+    this.width,
+    this.height,
+    this.enableHoverEffect = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return LiquidGlass(
       borderRadius: borderRadius,
-      blur: isElderMode ? 0.0 : 35.0,
       padding: EdgeInsets.all(isElderMode ? 32.0 : 24.0),
-      backgroundColor: isElderMode ? Colors.white : AppColors.glassWhiteStrong,
+      backgroundColor: isElderMode ? Colors.white : AppColors.glassWhiteLight,
       borderWidth: isElderMode ? 2.0 : 1.5,
-      borderColor: isElderMode ? _withAlpha(AppColors.primaryGreenDark, 0.3) : AppColors.glassBorderMedium,
-      elevation: isElderMode ? 8.0 : 15.0,
+      borderColor: isElderMode ? AppColors.primaryGreenDark.withValues(alpha: 0.3) : AppColors.glassBorderLight,
       isElderMode: isElderMode,
-      enableShimmer: !isElderMode,
-      enableHighlight: true,
-      enableBreathing: !isElderMode,
-      shimmerGradient: AppColors.shimmerGradient,
+      enableBlur: !isElderMode,
+      sigmaX: isElderMode ? 0 : 24,
+      sigmaY: isElderMode ? 0 : 24,
+      enableHoverEffect: enableHoverEffect && !isElderMode,
       child: SizedBox(width: width, height: height, child: child),
+    );
+  }
+}
+
+class LiquidGlassTextField extends StatelessWidget {
+  final TextEditingController? controller;
+  final String? hintText;
+  final String? labelText;
+  final bool isElderMode;
+  final TextInputType? keyboardType;
+  final bool obscureText;
+  final bool enabled;
+  final ValueChanged<String>? onChanged;
+  final FormFieldValidator<String>? validator;
+
+  const LiquidGlassTextField({
+    super.key,
+    this.controller,
+    this.hintText,
+    this.labelText,
+    this.isElderMode = false,
+    this.keyboardType,
+    this.obscureText = false,
+    this.enabled = true,
+    this.onChanged,
+    this.validator,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: isElderMode
+          ? null
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              color: AppColors.glassWhiteLight,
+              border: Border.all(color: AppColors.glassBorderLight, width: 1),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: isElderMode
+            ? _buildElderTextField()
+            : BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                child: _buildStandardTextField(),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildStandardTextField() {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      enabled: enabled,
+      onChanged: onChanged,
+      validator: validator,
+      style: const TextStyle(fontSize: 16, color: AppColors.textPrimaryLight),
+      decoration: InputDecoration(
+        hintText: hintText,
+        labelText: labelText,
+        hintStyle: const TextStyle(fontSize: 14, color: AppColors.textSecondaryLight),
+        labelStyle: const TextStyle(fontSize: 14, color: AppColors.textSecondaryLight),
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.6),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.glassBorderLight, width: 1),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.glassBorderLight, width: 1),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.primaryGreen, width: 2),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      ),
+    );
+  }
+
+  Widget _buildElderTextField() {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      enabled: enabled,
+      onChanged: onChanged,
+      validator: validator,
+      style: const TextStyle(fontSize: 22, color: AppColors.textPrimary),
+      decoration: InputDecoration(
+        hintText: hintText,
+        labelText: labelText,
+        hintStyle: const TextStyle(fontSize: 20, color: AppColors.textHint),
+        labelStyle: const TextStyle(fontSize: 20, color: AppColors.textSecondary),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: AppColors.primaryGreenDark, width: 2),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: AppColors.textHint, width: 2),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: AppColors.primaryGreenDark, width: 3),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      ),
+    );
+  }
+}
+
+class LiquidGlassCheckbox extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool?>? onChanged;
+  final bool isElderMode;
+  final String? label;
+
+  const LiquidGlassCheckbox({
+    super.key,
+    required this.value,
+    this.onChanged,
+    this.isElderMode = false,
+    this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        if (!isElderMode)
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              color: AppColors.glassWhiteLight,
+              border: Border.all(color: AppColors.glassBorderLight, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: Checkbox(
+                  value: value,
+                  onChanged: onChanged,
+                  fillColor: WidgetStateProperty.all(AppColors.glassWhiteLight),
+                  checkColor: AppColors.primaryGreen,
+                  side: BorderSide(color: AppColors.textSecondaryLight.withValues(alpha: 0.3), width: 1.5),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                ),
+              ),
+            ),
+          )
+        else
+          Checkbox(
+            value: value,
+            onChanged: onChanged,
+            fillColor: WidgetStateProperty.all(Colors.white),
+            checkColor: AppColors.primaryGreenDark,
+            side: const BorderSide(color: AppColors.primaryGreenDark, width: 2),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        if (label != null) SizedBox(width: isElderMode ? 16 : 8),
+        if (label != null)
+          Text(
+            label!,
+            style: TextStyle(
+              fontSize: isElderMode ? 20 : 16,
+              color: isElderMode ? AppColors.textPrimary : AppColors.textPrimaryLight,
+            ),
+          ),
+      ],
     );
   }
 }

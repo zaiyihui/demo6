@@ -125,3 +125,82 @@ func (s *SymptomService) Delete(userID, recordID int64) error {
 
 	return s.symptomRepo.Delete(recordID)
 }
+
+// GetStats 获取症状统计数据
+func (s *SymptomService) GetStats(userID int64) (*model.SymptomStats, error) {
+	records, err := s.symptomRepo.GetByUserID(userID)
+	if err != nil {
+		return nil, fmt.Errorf("获取症状记录失败: %w", err)
+	}
+
+	now := time.Now()
+	sevenDaysAgo := now.Add(-7 * 24 * time.Hour)
+	thirtyDaysAgo := now.Add(-30 * 24 * time.Hour)
+
+	stats := &model.SymptomStats{
+		SeverityStats: make(map[string]int),
+		SymptomCounts: make(map[string]int),
+		BodyPartStats: make(map[string]int),
+		TrendData:     make([]model.SymptomTrendItem, 0),
+	}
+
+	recent7Days := 0
+	recent30Days := 0
+
+	trendMap := make(map[string]int)
+	levelMap := make(map[string]int)
+
+	for _, record := range records {
+		stats.TotalCount++
+
+		if record.OccurredAt.After(sevenDaysAgo) {
+			recent7Days++
+		}
+		if record.OccurredAt.After(thirtyDaysAgo) {
+			recent30Days++
+		}
+
+		stats.SeverityStats[record.Severity]++
+		stats.SymptomCounts[record.Symptom]++
+		if record.BodyPart != "" {
+			stats.BodyPartStats[record.BodyPart]++
+		}
+
+		dateKey := record.OccurredAt.Format("2006-01-02")
+		trendMap[dateKey]++
+
+		level := 1
+		switch record.Severity {
+		case "moderate":
+			level = 2
+		case "severe":
+			level = 3
+		}
+		if existingLevel, ok := levelMap[dateKey]; ok {
+			if level > existingLevel {
+				levelMap[dateKey] = level
+			}
+		} else {
+			levelMap[dateKey] = level
+		}
+	}
+
+	stats.Recent7Days = recent7Days
+	stats.Recent30Days = recent30Days
+
+	for i := 6; i >= 0; i-- {
+		date := now.Add(-time.Duration(i) * 24 * time.Hour).Format("2006-01-02")
+		count := trendMap[date]
+		level := levelMap[date]
+		if level == 0 {
+			level = 0
+		}
+		stats.TrendData = append(stats.TrendData, model.SymptomTrendItem{
+			Date:  date,
+			Count: count,
+			Level: level,
+		})
+	}
+
+	return stats, nil
+}

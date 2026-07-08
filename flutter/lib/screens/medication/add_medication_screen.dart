@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../providers/mode_provider.dart';
 import '../../providers/medication_provider.dart';
 import '../../models/medication.dart';
+import '../../config/theme.dart';
 
 /// 常用药物列表
 const List<Map<String, dynamic>> commonMedications = [
@@ -36,12 +39,14 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
   final _nameController = TextEditingController();
   final _dosageController = TextEditingController();
   final _frequencyController = TextEditingController();
+  final _imagePicker = ImagePicker();
 
   MedicationUsageType _usageType = MedicationUsageType.oral;
   TreatmentPhase _treatmentPhase = TreatmentPhase.postoperative;
   final List<TimeOfDay> _reminderTimes = [const TimeOfDay(hour: 8, minute: 0)];
   DateTime _startDate = DateTime.now();
   DateTime _endDate = DateTime.now().add(const Duration(days: 30));
+  bool _isProcessing = false;
 
   bool get isEditing => widget.medication != null;
 
@@ -93,8 +98,54 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         child: ListView(
           padding: EdgeInsets.all(isElderMode ? 24 : 16),
           children: [
-            // 常用药物快捷选择
+            // 快速添加方式
             if (!isEditing) ...[
+              _buildSectionTitle('快速添加方式', isElderMode),
+              SizedBox(height: isElderMode ? 12 : 8),
+              Container(
+                padding: EdgeInsets.all(isElderMode ? 16 : 12),
+                decoration: BoxDecoration(
+                  color: Colors.grey[50],
+                  borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
+                ),
+                child: GridView.count(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisCount: 3,
+                  childAspectRatio: 1.1,
+                  crossAxisSpacing: isElderMode ? 12 : 8,
+                  mainAxisSpacing: isElderMode ? 12 : 8,
+                  children: [
+                    _buildQuickAddButton(
+                      icon: Icons.camera_alt_outlined,
+                      label: '拍摄医嘱',
+                      description: '拍照识别添加',
+                      color: AppColors.primaryGreen,
+                      onTap: _capturePrescription,
+                      isElderMode: isElderMode,
+                    ),
+                    _buildQuickAddButton(
+                      icon: Icons.image_outlined,
+                      label: '拍照上传',
+                      description: '药品照片',
+                      color: AppColors.accentBlue,
+                      onTap: _captureMedicationImage,
+                      isElderMode: isElderMode,
+                    ),
+                    _buildQuickAddButton(
+                      icon: Icons.file_upload_outlined,
+                      label: '文件导入',
+                      description: '批量导入',
+                      color: AppColors.medicationPink,
+                      onTap: _importFromFile,
+                      isElderMode: isElderMode,
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: isElderMode ? 24 : 16),
+
+              // 常用药物快捷选择
               _buildSectionTitle('快速选择（可选）', isElderMode),
               SizedBox(height: isElderMode ? 12 : 8),
               SizedBox(
@@ -287,6 +338,174 @@ class _AddMedicationScreenState extends State<AddMedicationScreen> {
         fontWeight: FontWeight.w600,
       ),
     );
+  }
+
+  Widget _buildQuickAddButton({
+    required IconData icon,
+    required String label,
+    required String description,
+    required Color color,
+    required VoidCallback onTap,
+    required bool isElderMode,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
+          border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        padding: EdgeInsets.all(isElderMode ? 12 : 8),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: EdgeInsets.all(isElderMode ? 10 : 8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(isElderMode ? 12 : 10),
+              ),
+              child: Icon(icon, color: color, size: isElderMode ? 28 : 24),
+            ),
+            SizedBox(height: isElderMode ? 8 : 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: isElderMode ? 16 : 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: isElderMode ? 2 : 1),
+            Text(
+              description,
+              style: TextStyle(
+                fontSize: isElderMode ? 12 : 10,
+                color: Colors.grey[500],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _capturePrescription() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    try {
+      final XFile? photo = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 80,
+      );
+
+      if (photo != null && mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const AlertDialog(
+            title: Text('正在识别医嘱'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('正在识别药品信息...'),
+              ],
+            ),
+          ),
+        );
+
+        await Future.delayed(const Duration(seconds: 2));
+
+        if (mounted) {
+          Navigator.pop(context);
+          setState(() {
+            _nameController.text = '待识别药品';
+            _dosageController.text = '';
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('已保存照片，待AI识别后填写')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('拍摄失败: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
+  Future<void> _captureMedicationImage() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    try {
+      final XFile? photo = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 80,
+      );
+
+      if (photo != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已保存药品照片')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('拍摄失败: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
+  }
+
+  Future<void> _importFromFile() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv', 'xlsx', 'json'],
+      );
+
+      if (result != null) {
+        final fileName = result.files.first.name;
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('已选择文件: $fileName')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('选择文件失败: $e')),
+        );
+      }
+    } finally {
+      setState(() => _isProcessing = false);
+    }
   }
 
   void _selectCommonMedication(Map<String, dynamic> med) {

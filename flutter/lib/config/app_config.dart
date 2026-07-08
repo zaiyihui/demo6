@@ -1,23 +1,18 @@
-class AppConfig {
-  // API配置 - 后端服务端口8086
-  static const String apiBaseUrl = 'http://localhost:8086/api/v1';
+import 'env_development.dart';
+import 'env_production.dart';
 
-  // 应用配置
+class AppConfig {
   static const String appName = '康复陪伴助手';
   static const String appVersion = '1.0.0';
-
-  // Web服务端口 - 前端服务端口5056
   static const int webPort = 5056;
-
-  // 分页配置
   static const int defaultPageSize = 20;
-
-  // 缓存配置
   static const Duration cacheDuration = Duration(minutes: 5);
-
-  // 验证码过期时间(分钟)
   static const int smsCodeExpireMinutes = 5;
 
-  // 开发环境标识
-  static const bool isDevelopment = true;
+  static const bool isDevelopment = bool.fromEnvironment('dart.vm.product', defaultValue: true) == false;
+
+  static String get apiBaseUrl => isDevelopment ? DevelopmentConfig.apiBaseUrl : ProductionConfig.apiBaseUrl;
+  static bool get useMockData => isDevelopment ? DevelopmentConfig.useMockData : ProductionConfig.useMockData;
+  static bool get enableLogging => isDevelopment ? DevelopmentConfig.enableLogging : ProductionConfig.enableLogging;
+  static String get environment => isDevelopment ? DevelopmentConfig.environment : ProductionConfig.environment;
 }

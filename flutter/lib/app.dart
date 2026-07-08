@@ -10,9 +10,21 @@ import 'screens/record/record_screen.dart';
 import 'screens/voice/voice_interaction_screen.dart';
 import 'screens/help/emergency_help_screen.dart';
 import 'screens/profile/patient_archive_screen.dart';
+import 'screens/profile/settings_screen.dart';
+import 'screens/profile/history_screen.dart';
 import 'screens/medication/medication_list_screen.dart';
+import 'screens/medication/add_medication_screen.dart';
+import 'screens/medication/medication_detail_screen.dart';
 import 'screens/family/family_list_screen.dart';
+import 'screens/family/add_family_screen.dart';
+import 'screens/task/task_list_screen.dart';
+import 'screens/task/add_task_screen.dart';
+import 'screens/medical/upload_screen.dart';
+import 'screens/medical/medical_list_screen.dart';
+import 'screens/medical/medical_detail_screen.dart';
+import 'screens/medical_case/medical_case_center_screen.dart';
 import 'widgets/network_status_bar.dart';
+import 'widgets/error_boundary.dart';
 
 class RehabilitationApp extends StatefulWidget {
   const RehabilitationApp({super.key});
@@ -34,13 +46,14 @@ class _RehabilitationAppState extends State<RehabilitationApp> {
 
   Future<void> _init() async {
     final userProvider = context.read<UserProvider>();
+    final modeProvider = context.read<ModeProvider>();
     await userProvider.init();
 
-    if (userProvider.user != null) {
-      context.read<ModeProvider>().initMode(userProvider.user!.mode);
-    }
-
     if (mounted) {
+      if (userProvider.user != null) {
+        modeProvider.initMode(userProvider.user!.mode);
+      }
+
       setState(() {
         _initialized = true;
       });
@@ -58,9 +71,7 @@ class _RehabilitationAppState extends State<RehabilitationApp> {
           return MaterialApp(
             title: '康复陪伴助手',
             debugShowCheckedModeBanner: false,
-            theme: modeProvider.isElderMode
-                ? AppTheme.elderTheme
-                : AppTheme.standardTheme,
+            theme: modeProvider.isElderMode ? AppTheme.elderTheme : AppTheme.standardTheme,
             home: _buildHome(userProvider),
             routes: {
               '/record': (context) => const RecordScreen(),
@@ -68,14 +79,27 @@ class _RehabilitationAppState extends State<RehabilitationApp> {
               '/help': (context) => const EmergencyHelpScreen(),
               '/archive': (context) => const PatientArchiveScreen(),
               '/medications': (context) => const MedicationListScreen(),
+              '/medications/add': (context) => const AddMedicationScreen(),
+              '/medications/detail': (context) => const MedicationDetailScreen(),
               '/family': (context) => const FamilyListScreen(),
+              '/family/add': (context) => const AddFamilyScreen(),
+              '/task': (context) => const TaskListScreen(),
+              '/task/add': (context) => const AddTaskScreen(),
+              '/medical/upload': (context) => const UploadScreen(type: 'image'),
+              '/medical/list': (context) => const MedicalListScreen(),
+              '/medical/detail': (context) => const MedicalDetailScreen(recordId: 0),
+              '/settings': (context) => const SettingsScreen(),
+              '/history': (context) => const HistoryScreen(),
+              '/medical-case': (context) => const MedicalCaseCenterScreen(),
             },
             builder: (context, child) {
-              return Column(
-                children: [
-                  const NetworkStatusBar(),
-                  Expanded(child: child ?? const SizedBox.shrink()),
-                ],
+              return ErrorBoundary(
+                child: Column(
+                  children: [
+                    const NetworkStatusBar(),
+                    Expanded(child: child ?? const SizedBox.shrink()),
+                  ],
+                ),
               );
             },
           );

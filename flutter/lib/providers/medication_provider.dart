@@ -6,6 +6,7 @@ import '../services/notification_service.dart';
 class MedicationProvider with ChangeNotifier {
   final MedicationService _service = MedicationService();
   final NotificationService _notificationService = NotificationService();
+  bool _notificationInitialized = false;
 
   List<Medication> _medications = [];
   List<Medication> _todayMedications = [];
@@ -30,8 +31,12 @@ class MedicationProvider with ChangeNotifier {
     notifyListeners();
 
     try {
+      if (!_notificationInitialized) {
+        await _notificationService.init();
+        _notificationInitialized = true;
+      }
       _medications = await _service.getList();
-      _scheduleNotifications();
+      await _scheduleNotifications();
     } catch (e) {
       debugPrint('加载药品列表失败: $e');
     }
@@ -52,7 +57,7 @@ class MedicationProvider with ChangeNotifier {
     }
   }
 
-  void _scheduleNotifications() {
+  Future<void> _scheduleNotifications() async {
     final schedules = <MedicationSchedule>[];
     for (final med in _medications) {
       for (int i = 0; i < med.reminderTimes.length; i++) {
@@ -73,7 +78,7 @@ class MedicationProvider with ChangeNotifier {
       }
     }
 
-    _notificationService.rescheduleMedicationReminders(schedules);
+    await _notificationService.rescheduleMedicationReminders(schedules);
   }
 
   Future<int?> addMedication(Medication medication) async {

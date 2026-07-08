@@ -13,8 +13,7 @@ class TaskListScreen extends StatefulWidget {
   State<TaskListScreen> createState() => _TaskListScreenState();
 }
 
-class _TaskListScreenState extends State<TaskListScreen>
-    with SingleTickerProviderStateMixin {
+class _TaskListScreenState extends State<TaskListScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   @override
@@ -190,128 +189,147 @@ class _TaskListItem extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.only(bottom: isElderMode ? 16 : 12),
+      color: task.isOverdue ? const Color(0xFFFFEBEE) : Colors.white,
+      borderOnForeground: task.isOverdue,
       child: InkWell(
         onTap: () => _showTaskDetail(context),
         borderRadius: BorderRadius.circular(isElderMode ? 20 : 12),
         child: Padding(
           padding: EdgeInsets.all(isElderMode ? 20 : 16),
-          child: Row(
+          child: Column(
             children: [
-              // 完成状态图标
-              GestureDetector(
-                onTap: onComplete,
-                child: Container(
-                  width: isElderMode ? 36 : 28,
-                  height: isElderMode ? 36 : 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isCompleted
-                        ? Theme.of(context).colorScheme.primary
-                        : Colors.transparent,
-                    border: Border.all(
-                      color: isCompleted
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.grey[400]!,
-                      width: 2,
-                    ),
-                  ),
-                  child: isCompleted
-                      ? Icon(Icons.check, color: Colors.white, size: isElderMode ? 22 : 18)
-                      : task.isOverdue
-                          ? Icon(Icons.warning, color: Colors.red, size: isElderMode ? 20 : 16)
-                          : null,
-                ),
-              ),
-              SizedBox(width: isElderMode ? 16 : 12),
-
-              // 任务内容
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      task.title,
-                      style: TextStyle(
-                        fontSize: isElderMode ? 20 : 16,
-                        fontWeight: FontWeight.w500,
-                        decoration: isCompleted ? TextDecoration.lineThrough : null,
-                        color: isCompleted ? Colors.grey : null,
-                      ),
-                    ),
-                    if (task.description.isNotEmpty) ...[
-                      SizedBox(height: isElderMode ? 6 : 4),
+              if (task.isOverdue)
+                Padding(
+                  padding: EdgeInsets.only(bottom: isElderMode ? 12 : 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.warning_amber, color: Colors.red, size: isElderMode ? 20 : 16),
+                      const SizedBox(width: 6),
                       Text(
-                        task.description,
+                        '任务已逾期，请尽快完成',
                         style: TextStyle(
-                          fontSize: isElderMode ? 16 : 14,
-                          color: Colors.grey[600],
+                          fontSize: isElderMode ? 14 : 12,
+                          color: Colors.red,
+                          fontWeight: FontWeight.w500,
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                    SizedBox(height: isElderMode ? 6 : 4),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.schedule,
-                          size: isElderMode ? 18 : 14,
-                          color: task.isOverdue ? Colors.red : Colors.grey[500],
+                  ),
+                ),
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: onComplete,
+                    child: Container(
+                      width: isElderMode ? 36 : 28,
+                      height: isElderMode ? 36 : 28,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isCompleted ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                        border: Border.all(
+                          color: isCompleted
+                              ? Theme.of(context).colorScheme.primary
+                              : task.isOverdue
+                                  ? Colors.red
+                                  : Colors.grey[400]!,
+                          width: 2,
                         ),
-                        SizedBox(width: isElderMode ? 6 : 4),
+                      ),
+                      child: isCompleted
+                          ? Icon(Icons.check, color: Colors.white, size: isElderMode ? 22 : 18)
+                          : task.isOverdue
+                              ? Icon(Icons.warning, color: Colors.red, size: isElderMode ? 20 : 16)
+                              : null,
+                    ),
+                  ),
+                  SizedBox(width: isElderMode ? 16 : 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          _formatDeadline(task.deadline),
+                          task.title,
                           style: TextStyle(
-                            fontSize: isElderMode ? 14 : 12,
-                            color: task.isOverdue ? Colors.red : Colors.grey[500],
+                            fontSize: isElderMode ? 20 : 16,
+                            fontWeight: FontWeight.w500,
+                            decoration: isCompleted ? TextDecoration.lineThrough : null,
+                            color: isCompleted ? Colors.grey : null,
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // 操作菜单
-              PopupMenuButton(
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit, size: isElderMode ? 24 : 20),
-                        SizedBox(width: isElderMode ? 12 : 8),
-                        Text('编辑', style: TextStyle(fontSize: isElderMode ? 16 : 14)),
+                        if (task.description.isNotEmpty) ...[
+                          SizedBox(height: isElderMode ? 6 : 4),
+                          Text(
+                            task.description,
+                            style: TextStyle(
+                              fontSize: isElderMode ? 16 : 14,
+                              color: Colors.grey[600],
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        SizedBox(height: isElderMode ? 6 : 4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.schedule,
+                              size: isElderMode ? 18 : 14,
+                              color: task.isOverdue ? Colors.red : Colors.grey[500],
+                            ),
+                            SizedBox(width: isElderMode ? 6 : 4),
+                            Text(
+                              _formatDeadline(task.deadline),
+                              style: TextStyle(
+                                fontSize: isElderMode ? 14 : 12,
+                                color: task.isOverdue ? Colors.red : Colors.grey[500],
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
-                  if (onComplete != null)
-                    PopupMenuItem(
-                      value: 'complete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.check_circle, size: isElderMode ? 24 : 20),
-                          SizedBox(width: isElderMode ? 12 : 8),
-                          Text('完成', style: TextStyle(fontSize: isElderMode ? 16 : 14)),
-                        ],
+                  PopupMenuButton(
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit, size: isElderMode ? 24 : 20),
+                            SizedBox(width: isElderMode ? 12 : 8),
+                            Text('编辑', style: TextStyle(fontSize: isElderMode ? 16 : 14)),
+                          ],
+                        ),
                       ),
-                    ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete, color: Colors.red, size: isElderMode ? 24 : 20),
-                        SizedBox(width: isElderMode ? 12 : 8),
-                        Text('删除', style: TextStyle(color: Colors.red, fontSize: isElderMode ? 16 : 14)),
-                      ],
-                    ),
+                      if (onComplete != null)
+                        PopupMenuItem(
+                          value: 'complete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.check_circle, size: isElderMode ? 24 : 20),
+                              SizedBox(width: isElderMode ? 12 : 8),
+                              Text('完成', style: TextStyle(fontSize: isElderMode ? 16 : 14)),
+                            ],
+                          ),
+                        ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete, color: Colors.red, size: isElderMode ? 24 : 20),
+                            SizedBox(width: isElderMode ? 12 : 8),
+                            Text('删除', style: TextStyle(color: Colors.red, fontSize: isElderMode ? 16 : 14)),
+                          ],
+                        ),
+                      ),
+                    ],
+                    onSelected: (value) {
+                      if (value == 'edit') _editTask(context);
+                      if (value == 'complete') onComplete?.call();
+                      if (value == 'delete') onDelete();
+                    },
                   ),
                 ],
-                onSelected: (value) {
-                  if (value == 'edit') _editTask(context);
-                  if (value == 'complete') onComplete?.call();
-                  if (value == 'delete') onDelete();
-                },
               ),
             ],
           ),

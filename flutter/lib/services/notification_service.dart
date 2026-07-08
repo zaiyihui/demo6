@@ -7,8 +7,7 @@ class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
 
-  final FlutterLocalNotificationsPlugin _notificationsPlugin =
-      FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _notificationsPlugin = FlutterLocalNotificationsPlugin();
 
   NotificationService._internal() {
     tz.initializeTimeZones();
@@ -18,11 +17,9 @@ class NotificationService {
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
 
-    const DarwinInitializationSettings initializationSettingsIOS =
-        DarwinInitializationSettings();
+    const DarwinInitializationSettings initializationSettingsIOS = DarwinInitializationSettings();
 
-    const InitializationSettings initializationSettings =
-        InitializationSettings(
+    const InitializationSettings initializationSettings = InitializationSettings(
       android: initializationSettingsAndroid,
       iOS: initializationSettingsIOS,
     );
@@ -121,8 +118,7 @@ class NotificationService {
         notificationDetails,
         payload: payload,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     }
@@ -137,17 +133,21 @@ class NotificationService {
   }
 
   Future<void> rescheduleMedicationReminders(List<MedicationSchedule> schedules) async {
-    await cancelAllNotifications();
+    try {
+      await cancelAllNotifications();
 
-    for (final schedule in schedules) {
-      await scheduleMedicationReminder(
-        id: schedule.id,
-        title: '用药提醒',
-        body: '该服用${schedule.medicationName}了！',
-        scheduledTime: schedule.time,
-        payload: schedule.payload,
-        daily: schedule.daily,
-      );
+      for (final schedule in schedules) {
+        await scheduleMedicationReminder(
+          id: schedule.id,
+          title: '用药提醒',
+          body: '该服用${schedule.medicationName}了！',
+          scheduledTime: schedule.time,
+          payload: schedule.payload,
+          daily: schedule.daily,
+        );
+      }
+    } catch (e) {
+      debugPrint('重新安排用药提醒失败: $e');
     }
   }
 }

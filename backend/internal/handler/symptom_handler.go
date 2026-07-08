@@ -122,3 +122,24 @@ func (h *SymptomHandler) Delete(c *gin.Context) {
 		"message": "success",
 	})
 }
+
+// GetStats 获取症状统计数据
+func (h *SymptomHandler) GetStats(c *gin.Context) {
+	userID := c.GetInt64("user_id")
+	if userID == 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"code": 401, "message": "用户未登录"})
+		return
+	}
+
+	stats, err := h.symptomService.GetStats(userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": 500, "message": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"code":    0,
+		"message": "success",
+		"data":    stats,
+	})
+}

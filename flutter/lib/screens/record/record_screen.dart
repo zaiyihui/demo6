@@ -2,24 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/mode_provider.dart';
 import '../../providers/report_provider.dart';
+import '../../providers/symptom_provider.dart';
+import '../../providers/medication_provider.dart';
 import '../../widgets/effects/liquid_glass.dart';
 import '../../widgets/report_uploader.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/risk_warning.dart';
+import '../../utils/responsive_utils.dart';
 import '../../models/symptom.dart';
 import '../../models/medical_report.dart';
+import '../../models/medication.dart';
 import '../../config/theme.dart';
 import '../../utils/file_utils.dart';
+import '../../utils/color_utils.dart';
 import 'report_detail_screen.dart';
-import '../symptom/complication_check_screen.dart';
-
-Color _withAlpha(Color color, double alpha) {
-  return Color.fromRGBO(
-    (color.r * 255.0).round().clamp(0, 255),
-    (color.g * 255.0).round().clamp(0, 255),
-    (color.b * 255.0).round().clamp(0, 255),
-    alpha,
-  );
-}
+import '../patient_guidance/patient_guidance_screen.dart' show PatientGuidanceScreen;
 
 class RecordScreen extends StatefulWidget {
   const RecordScreen({super.key});
@@ -37,7 +34,9 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(_onTabChanged);
     Future.microtask(() {
-      context.read<ReportProvider>().loadReports();
+      if (mounted) {
+        context.read<ReportProvider>().loadReports();
+      }
     });
   }
 
@@ -45,8 +44,10 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
     if (!_tabController.indexIsChanging) {
       switch (_tabController.index) {
         case 0:
+          context.read<SymptomProvider>().loadSymptoms();
           break;
         case 1:
+          context.read<MedicationProvider>().loadMedications();
           break;
         case 2:
           context.read<ReportProvider>().loadReports();
@@ -107,9 +108,8 @@ class _RecordScreenState extends State<RecordScreen> with TickerProviderStateMix
         ),
       ),
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppColors.backgroundGradient,
-        ),
+        decoration: isElderMode ? null : const BoxDecoration(gradient: AppGradients.recordBackground),
+        color: isElderMode ? AppColors.backgroundLight : null,
         child: TabBarView(
           controller: _tabController,
           children: const [
@@ -146,10 +146,10 @@ class _SymptomTrackingTab extends StatelessWidget {
                 colors: [Color(0xFFFFF0F0), Color(0xFFFFE0E0)],
               ),
               borderRadius: BorderRadius.circular(isElderMode ? 20 : 16),
-              border: Border.all(color: _withAlpha(AppColors.dangerRed, 0.4)),
+              border: Border.all(color: ColorUtils.withAlpha(AppColors.dangerRed, 0.4)),
               boxShadow: [
                 BoxShadow(
-                  color: _withAlpha(AppColors.dangerRed, 0.15),
+                  color: ColorUtils.withAlpha(AppColors.dangerRed, 0.15),
                   blurRadius: 8,
                   offset: const Offset(0, 4),
                 ),
@@ -202,7 +202,7 @@ class _SymptomTrackingTab extends StatelessWidget {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => ComplicationCheckScreen(isElderMode: isElderMode),
+                              builder: (_) => PatientGuidanceScreen(isElderMode: isElderMode),
                             ),
                           );
                         },
@@ -349,6 +349,8 @@ class _SymptomTrackingTab extends StatelessWidget {
               onAddSymptom: () => _showSymptomEntryDialog(context),
             ),
           ),
+          SizedBox(height: ResponsiveUtils.getSpacing(context)),
+          MedicalDisclaimer(isElderMode: isElderMode),
           SizedBox(height: isElderMode ? 32 : 24),
         ],
       ),
@@ -379,8 +381,11 @@ class _SymptomTrackingTab extends StatelessWidget {
 
   void _showSymptomEntryDialog(BuildContext context, {String? presetSymptom}) {
     final modeProvider = context.read<ModeProvider>();
+    final symptomProvider = context.read<SymptomProvider>();
     final isElderMode = modeProvider.isElderMode;
-    String selectedSeverity = 'mild';
+    SymptomSeverity selectedSeverity = SymptomSeverity.mild;
+    final descriptionController = TextEditingController();
+    bool isSaving = false;
 
     showModalBottomSheet(
       context: context,
@@ -442,13 +447,13 @@ class _SymptomTrackingTab extends StatelessWidget {
               SizedBox(height: isElderMode ? 12 : 8),
               Row(
                 children: [
-                  _buildSeverityOption(context, '轻微', 'mild', Colors.green, selectedSeverity,
+                  _buildSeverityOption(context, '轻微', SymptomSeverity.mild, Colors.green, selectedSeverity,
                       (val) => setState(() => selectedSeverity = val!)),
                   SizedBox(width: isElderMode ? 16 : 12),
-                  _buildSeverityOption(context, '中等', 'moderate', Colors.orange, selectedSeverity,
+                  _buildSeverityOption(context, '中等', SymptomSeverity.moderate, Colors.orange, selectedSeverity,
                       (val) => setState(() => selectedSeverity = val!)),
                   SizedBox(width: isElderMode ? 16 : 12),
-                  _buildSeverityOption(context, '严重', 'severe', Colors.red, selectedSeverity,
+                  _buildSeverityOption(context, '严重', SymptomSeverity.severe, Colors.red, selectedSeverity,
                       (val) => setState(() => selectedSeverity = val!)),
                 ],
               ),
@@ -462,6 +467,7 @@ class _SymptomTrackingTab extends StatelessWidget {
               ),
               SizedBox(height: isElderMode ? 12 : 8),
               TextField(
+                controller: descriptionController,
                 maxLines: 3,
                 style: TextStyle(fontSize: isElderMode ? 18 : 16),
                 decoration: InputDecoration(
@@ -472,20 +478,58 @@ class _SymptomTrackingTab extends StatelessWidget {
               ),
               SizedBox(height: isElderMode ? 32 : 24),
               ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(isElderMode ? '症状记录已保存' : '已保存'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        if (presetSymptom == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(isElderMode ? '请先选择一个症状' : '请选择症状'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                          return;
+                        }
+                        setState(() => isSaving = true);
+                        try {
+                          final now = DateTime.now();
+                          final symptomRecord = SymptomRecord(
+                            id: 0,
+                            userId: 1,
+                            symptom: presetSymptom,
+                            description: descriptionController.text.trim(),
+                            severity: selectedSeverity,
+                            occurredAt: now,
+                            createdAt: now,
+                          );
+                          await symptomProvider.addSymptom(symptomRecord);
+                          if (!context.mounted) return;
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(isElderMode ? '症状记录已保存' : '已保存'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(isElderMode ? '保存失败，请重试' : '保存失败'),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        } finally {
+                          if (context.mounted) {
+                            setState(() => isSaving = false);
+                          }
+                        }
+                      },
                 style: ElevatedButton.styleFrom(
                   minimumSize: Size(double.infinity, isElderMode ? 64 : 56),
                   textStyle: TextStyle(fontSize: isElderMode ? 20 : 18),
                 ),
-                child: const Text('保存记录'),
+                child: isSaving ? const CircularProgressIndicator(color: Colors.white) : const Text('保存记录'),
               ),
               SizedBox(height: MediaQuery.of(context).viewInsets.bottom),
             ],
@@ -495,8 +539,8 @@ class _SymptomTrackingTab extends StatelessWidget {
     );
   }
 
-  Widget _buildSeverityOption(
-      BuildContext context, String label, String value, Color color, String selected, Function(String?) onChanged) {
+  Widget _buildSeverityOption(BuildContext context, String label, SymptomSeverity value, Color color,
+      SymptomSeverity selected, Function(SymptomSeverity?) onChanged) {
     final modeProvider = context.read<ModeProvider>();
     final isElderMode = modeProvider.isElderMode;
     final isSelected = selected == value;
@@ -548,49 +592,34 @@ class _MedicationPhaseTab extends StatefulWidget {
 class _MedicationPhaseTabState extends State<_MedicationPhaseTab> {
   int _selectedPhaseIndex = 0;
 
-  final List<MedicationPhase> _phases = const [
-    MedicationPhase(
-      name: '术后急性期',
-      duration: '术后1-3天',
+  final List<TreatmentPhaseItem> _phaseItems = const [
+    TreatmentPhaseItem(
+      phase: TreatmentPhase.preoperative,
+      name: '术前准备',
+      duration: '手术前',
       icon: Icons.local_hospital,
-      color: Colors.red,
-      medications: [
-        MedicationInfo(name: '头孢类抗生素', dosage: '1g/次', frequency: '每日2次', purpose: '预防感染', notes: '饭后服用，可能有胃肠道反应'),
-        MedicationInfo(name: '布洛芬缓释胶囊', dosage: '0.3g/次', frequency: '每日2次', purpose: '镇痛消炎', notes: '饭后服用，胃溃疡患者慎用'),
-        MedicationInfo(name: '奥美拉唑肠溶胶囊', dosage: '20mg/次', frequency: '每日1次', purpose: '保护胃黏膜', notes: '晨起空腹服用'),
-      ],
+      color: Colors.blue,
     ),
-    MedicationPhase(
-      name: '恢复期',
-      duration: '术后4-14天',
+    TreatmentPhaseItem(
+      phase: TreatmentPhase.postoperative,
+      name: '术后恢复',
+      duration: '术后1-14天',
       icon: Icons.favorite_outline,
-      color: Colors.orange,
-      medications: [
-        MedicationInfo(name: '阿莫西林胶囊', dosage: '0.5g/次', frequency: '每日3次', purpose: '抗感染', notes: '饭后服用，需完成整个疗程'),
-        MedicationInfo(name: '塞来昔布', dosage: '0.2g/次', frequency: '每日1-2次', purpose: '止痛消炎', notes: '疼痛减轻后可减量'),
-        MedicationInfo(name: '维生素C', dosage: '0.1g/次', frequency: '每日3次', purpose: '促进伤口愈合', notes: '可随餐服用'),
-      ],
+      color: Colors.red,
     ),
-    MedicationPhase(
-      name: '康复期',
+    TreatmentPhaseItem(
+      phase: TreatmentPhase.rehabilitation,
+      name: '康复训练',
       duration: '术后15-90天',
       icon: Icons.spa_outlined,
-      color: Colors.green,
-      medications: [
-        MedicationInfo(name: '钙片', dosage: '600mg/次', frequency: '每日1-2次', purpose: '补充钙质', notes: '饭后服用，配合维生素D'),
-        MedicationInfo(name: '维生素D3', dosage: '400IU/次', frequency: '每日1次', purpose: '促进钙吸收', notes: '饭后服用效果更佳'),
-        MedicationInfo(name: '甲钴胺片', dosage: '0.5mg/次', frequency: '每日3次', purpose: '营养神经', notes: '可长期服用，无明显副作用'),
-      ],
+      color: Colors.orange,
     ),
-    MedicationPhase(
-      name: '维持期',
+    TreatmentPhaseItem(
+      phase: TreatmentPhase.maintenance,
+      name: '维持治疗',
       duration: '术后3个月后',
       icon: Icons.eco_outlined,
-      color: Colors.blue,
-      medications: [
-        MedicationInfo(name: '复合维生素', dosage: '1片/次', frequency: '每日1次', purpose: '均衡营养', notes: '早餐后服用'),
-        MedicationInfo(name: '深海鱼油', dosage: '1000mg/次', frequency: '每日1-2次', purpose: '调节血脂', notes: '随餐服用，出血性疾病禁用'),
-      ],
+      color: Colors.green,
     ),
   ];
 
@@ -598,254 +627,234 @@ class _MedicationPhaseTabState extends State<_MedicationPhaseTab> {
   Widget build(BuildContext context) {
     final modeProvider = context.watch<ModeProvider>();
     final isElderMode = modeProvider.isElderMode;
-    final currentPhase = _phases[_selectedPhaseIndex];
+    final medicationProvider = context.watch<MedicationProvider>();
+    final currentPhaseItem = _phaseItems[_selectedPhaseIndex];
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(isElderMode ? 20 : 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          LiquidGlassCard(
-            isElderMode: isElderMode,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(isElderMode ? 12 : 10),
-                      decoration: BoxDecoration(
-                        color: Colors.pink[100],
-                        borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
-                      ),
-                      child: Icon(Icons.medication, color: Colors.pink, size: isElderMode ? 32 : 28),
-                    ),
-                    SizedBox(width: isElderMode ? 16 : 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '用药指导',
-                            style: TextStyle(
-                              fontSize: isElderMode ? 22 : 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            '按治疗阶段查看用药方案',
-                            style: TextStyle(
-                              fontSize: isElderMode ? 16 : 12,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: isElderMode ? 20 : 16),
-          Text(
-            '治疗阶段',
-            style: TextStyle(
-              fontSize: isElderMode ? 20 : 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          SizedBox(height: isElderMode ? 12 : 8),
-          SizedBox(
-            height: isElderMode ? 100 : 80,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _phases.length,
-              separatorBuilder: (_, __) => SizedBox(width: isElderMode ? 16 : 12),
-              itemBuilder: (context, index) {
-                final phase = _phases[index];
-                final isSelected = _selectedPhaseIndex == index;
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedPhaseIndex = index),
-                  child: Container(
-                    width: isElderMode ? 160 : 120,
-                    padding: EdgeInsets.all(isElderMode ? 16 : 12),
-                    decoration: BoxDecoration(
-                      gradient: isSelected
-                          ? LinearGradient(
-                              colors: [phase.color, phase.color.withValues(alpha: 0.7)],
-                            )
-                          : null,
-                      color: isSelected ? null : Colors.white,
-                      borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
-                      border: Border.all(
-                        color: isSelected ? phase.color : Colors.grey[200]!,
-                        width: isSelected ? 2 : 1,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: phase.color.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 4),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          phase.icon,
-                          color: isSelected ? Colors.white : phase.color,
-                          size: isElderMode ? 32 : 24,
-                        ),
-                        SizedBox(height: isElderMode ? 8 : 4),
-                        Text(
-                          phase.name,
-                          style: TextStyle(
-                            fontSize: isElderMode ? 16 : 12,
-                            fontWeight: FontWeight.bold,
-                            color: isSelected ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                        SizedBox(height: isElderMode ? 4 : 2),
-                        Text(
-                          phase.duration,
-                          style: TextStyle(
-                            fontSize: isElderMode ? 13 : 10,
-                            color: isSelected ? Colors.white70 : Colors.grey[600],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          SizedBox(height: isElderMode ? 24 : 16),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: isElderMode ? 16 : 12,
-              vertical: isElderMode ? 12 : 8,
-            ),
-            decoration: BoxDecoration(
-              color: currentPhase.color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
-              border: Border.all(color: currentPhase.color.withValues(alpha: 0.3)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline, color: currentPhase.color, size: isElderMode ? 28 : 22),
-                SizedBox(width: isElderMode ? 12 : 8),
-                Expanded(
-                  child: Text(
-                    '${currentPhase.name}（${currentPhase.duration}）共${currentPhase.medications.length}种药物',
-                    style: TextStyle(
-                      fontSize: isElderMode ? 16 : 13,
-                      color: currentPhase.color,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: isElderMode ? 16 : 12),
-          ...currentPhase.medications.asMap().entries.map((entry) {
-            final index = entry.key;
-            final med = entry.value;
-            return Padding(
-              padding: EdgeInsets.only(bottom: isElderMode ? 16 : 12),
-              child: _MedicationCard(
-                index: index + 1,
-                medication: med,
-                isElderMode: isElderMode,
-              ),
-            );
-          }),
-          SizedBox(height: isElderMode ? 16 : 12),
-          Container(
-            padding: EdgeInsets.all(isElderMode ? 16 : 12),
-            decoration: BoxDecoration(
-              color: Colors.amber[50],
-              borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
-              border: Border.all(color: Colors.amber[200]!),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.warning_amber_rounded, color: Colors.amber[700], size: isElderMode ? 28 : 22),
-                SizedBox(width: isElderMode ? 12 : 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    final phaseMedications =
+        medicationProvider.medications.where((m) => m.treatmentPhase == currentPhaseItem.phase).toList();
+
+    return RefreshIndicator(
+      onRefresh: () => medicationProvider.loadMedications(),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(isElderMode ? 20 : 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LiquidGlassCard(
+              isElderMode: isElderMode,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Text(
-                        '重要提醒',
-                        style: TextStyle(
-                          fontSize: isElderMode ? 17 : 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.amber[800],
+                      Container(
+                        padding: EdgeInsets.all(isElderMode ? 12 : 10),
+                        decoration: BoxDecoration(
+                          color: Colors.pink[100],
+                          borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
                         ),
+                        child: Icon(Icons.medication, color: Colors.pink, size: isElderMode ? 32 : 28),
                       ),
-                      SizedBox(height: isElderMode ? 6 : 4),
-                      Text(
-                        '以上用药方案仅供参考，具体用药请遵医嘱。如有不适，请及时咨询医生或药师。',
-                        style: TextStyle(
-                          fontSize: isElderMode ? 15 : 12,
-                          color: Colors.amber[800],
-                          height: 1.4,
+                      SizedBox(width: isElderMode ? 16 : 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '我的用药',
+                              style: TextStyle(
+                                fontSize: isElderMode ? 22 : 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              '共${medicationProvider.medications.length}种药物',
+                              style: TextStyle(
+                                fontSize: isElderMode ? 16 : 12,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            SizedBox(height: isElderMode ? 20 : 16),
+            Text(
+              '治疗阶段',
+              style: TextStyle(
+                fontSize: isElderMode ? 20 : 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: isElderMode ? 12 : 8),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _phaseItems.length,
+                separatorBuilder: (_, __) => SizedBox(width: isElderMode ? 16 : 12),
+                itemBuilder: (context, index) {
+                  final phaseItem = _phaseItems[index];
+                  final isSelected = _selectedPhaseIndex == index;
+                  final count = medicationProvider.medications.where((m) => m.treatmentPhase == phaseItem.phase).length;
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedPhaseIndex = index),
+                    child: Container(
+                      width: isElderMode ? 160 : 120,
+                      padding: EdgeInsets.all(isElderMode ? 16 : 12),
+                      decoration: BoxDecoration(
+                        gradient: isSelected
+                            ? LinearGradient(
+                                colors: [phaseItem.color, phaseItem.color.withValues(alpha: 0.7)],
+                              )
+                            : null,
+                        color: isSelected ? null : Colors.white,
+                        borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
+                        border: Border.all(
+                          color: isSelected ? phaseItem.color : Colors.grey[200]!,
+                          width: isSelected ? 2 : 1,
+                        ),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: phaseItem.color.withValues(alpha: 0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            phaseItem.icon,
+                            color: isSelected ? Colors.white : phaseItem.color,
+                            size: isElderMode ? 32 : 24,
+                          ),
+                          SizedBox(height: isElderMode ? 8 : 4),
+                          Text(
+                            phaseItem.name,
+                            style: TextStyle(
+                              fontSize: isElderMode ? 16 : 12,
+                              fontWeight: FontWeight.bold,
+                              color: isSelected ? Colors.white : Colors.black87,
+                            ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          SizedBox(height: isElderMode ? 4 : 2),
+                          Text(
+                            '${phaseItem.duration} · $count种',
+                            style: TextStyle(
+                              fontSize: isElderMode ? 13 : 10,
+                              color: isSelected ? Colors.white70 : Colors.grey[600],
+                            ),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            SizedBox(height: isElderMode ? 24 : 16),
+            if (medicationProvider.isLoading)
+              Center(
+                child: CircularProgressIndicator(
+                  strokeWidth: isElderMode ? 3 : 2,
+                ),
+              )
+            else if (phaseMedications.isEmpty)
+              EmptyStateWidget(
+                icon: Icons.medication_outlined,
+                title: '暂无用药记录',
+                description: '点击下方按钮添加用药',
+                isElderMode: isElderMode,
+              )
+            else ...[
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isElderMode ? 16 : 12,
+                  vertical: isElderMode ? 12 : 8,
+                ),
+                decoration: BoxDecoration(
+                  color: currentPhaseItem.color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(isElderMode ? 16 : 12),
+                  border: Border.all(color: currentPhaseItem.color.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, color: currentPhaseItem.color, size: isElderMode ? 28 : 22),
+                    SizedBox(width: isElderMode ? 12 : 8),
+                    Expanded(
+                      child: Text(
+                        '${currentPhaseItem.name}（${currentPhaseItem.duration}）共${phaseMedications.length}种药物',
+                        style: TextStyle(
+                          fontSize: isElderMode ? 16 : 13,
+                          color: currentPhaseItem.color,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: isElderMode ? 16 : 12),
+              ...phaseMedications.asMap().entries.map((entry) {
+                final index = entry.key;
+                final med = entry.value;
+                return Padding(
+                  padding: EdgeInsets.only(bottom: isElderMode ? 16 : 12),
+                  child: _MedicationCard(
+                    index: index + 1,
+                    medication: med,
+                    isElderMode: isElderMode,
+                  ),
+                );
+              }),
+            ],
+            SizedBox(height: isElderMode ? 16 : 12),
+            MedicationRiskWarning(isElderMode: isElderMode),
+            SizedBox(height: ResponsiveUtils.getSpacing(context)),
+            MedicalDisclaimer(isElderMode: isElderMode),
+          ],
+        ),
       ),
     );
   }
 }
 
-class MedicationPhase {
+class TreatmentPhaseItem {
+  final TreatmentPhase phase;
   final String name;
   final String duration;
   final IconData icon;
   final Color color;
-  final List<MedicationInfo> medications;
 
-  const MedicationPhase({
+  const TreatmentPhaseItem({
+    required this.phase,
     required this.name,
     required this.duration,
     required this.icon,
     required this.color,
-    required this.medications,
-  });
-}
-
-class MedicationInfo {
-  final String name;
-  final String dosage;
-  final String frequency;
-  final String purpose;
-  final String notes;
-
-  const MedicationInfo({
-    required this.name,
-    required this.dosage,
-    required this.frequency,
-    required this.purpose,
-    required this.notes,
   });
 }
 
 class _MedicationCard extends StatelessWidget {
   final int index;
-  final MedicationInfo medication;
+  final Medication medication;
   final bool isElderMode;
 
   const _MedicationCard({
@@ -889,6 +898,8 @@ class _MedicationCard extends StatelessWidget {
                     fontSize: isElderMode ? 20 : 16,
                     fontWeight: FontWeight.bold,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               Container(
@@ -897,14 +908,14 @@ class _MedicationCard extends StatelessWidget {
                   vertical: isElderMode ? 6 : 4,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.green[100],
+                  color: AppColors.medicationPink.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(isElderMode ? 20 : 16),
                 ),
                 child: Text(
-                  medication.purpose,
+                  medication.usageTypeName,
                   style: TextStyle(
                     fontSize: isElderMode ? 15 : 11,
-                    color: Colors.green[700],
+                    color: AppColors.medicationPink,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -934,31 +945,41 @@ class _MedicationCard extends StatelessWidget {
             ],
           ),
           SizedBox(height: isElderMode ? 14 : 10),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(isElderMode ? 12 : 10),
-            decoration: BoxDecoration(
-              color: Colors.amber[50],
-              borderRadius: BorderRadius.circular(isElderMode ? 12 : 10),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.lightbulb_outline, color: Colors.amber[700], size: isElderMode ? 22 : 18),
-                SizedBox(width: isElderMode ? 10 : 6),
-                Expanded(
-                  child: Text(
-                    medication.notes,
-                    style: TextStyle(
-                      fontSize: isElderMode ? 15 : 12,
-                      color: Colors.amber[800],
-                      height: 1.3,
+          _buildInfoItem(
+            icon: Icons.calendar_today_outlined,
+            label: '周期',
+            value:
+                '${medication.startDate.month}/${medication.startDate.day} - ${medication.endDate.month}/${medication.endDate.day}',
+            isElderMode: isElderMode,
+          ),
+          SizedBox(height: isElderMode ? 14 : 10),
+          if (medication.reminderTimes.isNotEmpty)
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(isElderMode ? 12 : 10),
+              decoration: BoxDecoration(
+                color: Colors.blue[50],
+                borderRadius: BorderRadius.circular(isElderMode ? 12 : 10),
+                border: Border.all(color: Colors.blue[200]!),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.notifications_outlined, color: Colors.blue[700], size: isElderMode ? 22 : 18),
+                  SizedBox(width: isElderMode ? 10 : 6),
+                  Expanded(
+                    child: Text(
+                      '提醒时间: ${medication.reminderTimes.join(', ')}',
+                      style: TextStyle(
+                        fontSize: isElderMode ? 15 : 12,
+                        color: Colors.blue[800],
+                        height: 1.3,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -1001,8 +1022,6 @@ class _MedicationCard extends StatelessWidget {
   }
 }
 
-
-
 class _MedicalReportTab extends StatelessWidget {
   const _MedicalReportTab();
 
@@ -1013,7 +1032,7 @@ class _MedicalReportTab extends StatelessWidget {
     final isElderMode = modeProvider.isElderMode;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.all(isElderMode ? 20 : 16),
+      padding: EdgeInsets.all(ResponsiveUtils.getPadding(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1021,7 +1040,7 @@ class _MedicalReportTab extends StatelessWidget {
             onUpload: (file, type) => _handleReportUpload(context, file, type),
             isElderMode: isElderMode,
           ),
-          SizedBox(height: isElderMode ? 24 : 16),
+          SizedBox(height: ResponsiveUtils.getSpacing(context)),
           if (reportProvider.isLoading)
             const Center(child: CircularProgressIndicator())
           else if (reportProvider.reports.isEmpty)
@@ -1030,6 +1049,12 @@ class _MedicalReportTab extends StatelessWidget {
             )
           else
             ..._buildReportList(context, reportProvider.reports, isElderMode),
+          SizedBox(height: ResponsiveUtils.getSpacing(context)),
+          CautionTip(
+            tip: '报告分析结果仅供参考，请以医生诊断为准。上传报告时请注意保护个人隐私信息。',
+            isElderMode: isElderMode,
+          ),
+          SizedBox(height: isElderMode ? 24 : 16),
         ],
       ),
     );

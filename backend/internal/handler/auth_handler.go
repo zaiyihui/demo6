@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"strings"
 
 	"rehabilitation-assistant/internal/service"
 	"rehabilitation-assistant/pkg/utils"
@@ -75,7 +76,17 @@ func (h *AuthHandler) ThirdPartyLogin(c *gin.Context) {
 // Logout 退出登录
 func (h *AuthHandler) Logout(c *gin.Context) {
 	userID := c.GetInt64("user_id")
-	if err := h.authService.Logout(userID); err != nil {
+	
+	authHeader := c.GetHeader("Authorization")
+	var token string
+	if authHeader != "" {
+		parts := strings.SplitN(authHeader, " ", 2)
+		if len(parts) == 2 && parts[0] == "Bearer" {
+			token = parts[1]
+		}
+	}
+	
+	if err := h.authService.Logout(userID, token); err != nil {
 		c.JSON(http.StatusInternalServerError, utils.ErrorResponse(500, err.Error()))
 		return
 	}

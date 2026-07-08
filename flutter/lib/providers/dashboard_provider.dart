@@ -9,11 +9,15 @@ class DashboardProvider with ChangeNotifier {
 
   DashboardResponse? _data;
   bool _isLoading = false;
+  bool _isRefreshing = false;
   String? _error;
+  DateTime? _lastRefreshTime;
 
   DashboardResponse? get data => _data;
   bool get isLoading => _isLoading;
+  bool get isRefreshing => _isRefreshing;
   String? get error => _error;
+  DateTime? get lastRefreshTime => _lastRefreshTime;
 
   User? get user => _data?.user;
   List<Medication> get todayMedications => _data?.todayMedications?.list ?? [];
@@ -32,6 +36,7 @@ class DashboardProvider with ChangeNotifier {
 
     try {
       _data = await _service.getDashboard();
+      _lastRefreshTime = DateTime.now();
     } catch (e) {
       _error = e.toString();
       debugPrint('DashboardProvider.loadDashboard error: $e');
@@ -42,6 +47,26 @@ class DashboardProvider with ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    await loadDashboard();
+    _isRefreshing = true;
+    notifyListeners();
+
+    try {
+      await _service.getDashboard().then((newData) {
+        _data = newData;
+        _lastRefreshTime = DateTime.now();
+        _error = null;
+      });
+    } catch (e) {
+      _error = e.toString();
+      debugPrint('DashboardProvider.refresh error: $e');
+    }
+
+    _isRefreshing = false;
+    notifyListeners();
+  }
+
+  void clearError() {
+    _error = null;
+    notifyListeners();
   }
 }

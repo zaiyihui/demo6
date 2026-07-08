@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/mode_provider.dart';
 import '../../providers/symptom_provider.dart';
 import '../../models/symptom.dart';
+import '../../widgets/risk_warning.dart';
 
 /// 添加症状记录页面
 class AddSymptomScreen extends StatefulWidget {
@@ -16,14 +17,26 @@ class _AddSymptomScreenState extends State<AddSymptomScreen> {
   final _formKey = GlobalKey<FormState>();
   final _symptomController = TextEditingController();
   final _descriptionController = TextEditingController();
-  String _severity = 'mild';
+  SymptomSeverity _severity = SymptomSeverity.mild;
   String _selectedBodyPart = '头部';
   int _painLevel = 3;
 
   final List<String> _bodyParts = [
-    '头部', '眼部', '耳部', '鼻部', '口腔',
-    '颈部', '胸部', '腹部', '背部', '腰部',
-    '手臂', '手部', '腿部', '足部', '其他',
+    '头部',
+    '眼部',
+    '耳部',
+    '鼻部',
+    '口腔',
+    '颈部',
+    '胸部',
+    '腹部',
+    '背部',
+    '腰部',
+    '手臂',
+    '手部',
+    '腿部',
+    '足部',
+    '其他',
   ];
 
   @override
@@ -122,14 +135,15 @@ class _AddSymptomScreenState extends State<AddSymptomScreen> {
 
             // 严重程度
             _buildSectionTitle('严重程度', isElderMode),
-            SegmentedButton<String>(
+            SegmentedButton<SymptomSeverity>(
               segments: const [
-                ButtonSegment(value: 'mild', label: Text('轻微')),
-                ButtonSegment(value: 'moderate', label: Text('中等')),
-                ButtonSegment(value: 'severe', label: Text('严重')),
+                ButtonSegment(value: SymptomSeverity.mild, label: Text('轻微')),
+                ButtonSegment(value: SymptomSeverity.moderate, label: Text('中等')),
+                ButtonSegment(value: SymptomSeverity.severe, label: Text('严重')),
+                ButtonSegment(value: SymptomSeverity.critical, label: Text('危重')),
               ],
               selected: {_severity},
-              onSelectionChanged: (Set<String> selection) {
+              onSelectionChanged: (Set<SymptomSeverity> selection) {
                 setState(() => _severity = selection.first);
               },
             ),
@@ -157,6 +171,14 @@ class _AddSymptomScreenState extends State<AddSymptomScreen> {
                 minimumSize: Size(double.infinity, isElderMode ? 56 : 48),
               ),
               child: Text('保存记录', style: TextStyle(fontSize: isElderMode ? 18 : 16)),
+            ),
+            SizedBox(height: isElderMode ? 24 : 16),
+            MedicalDisclaimer(isElderMode: isElderMode),
+            RiskWarningCard(
+              title: '症状记录提醒',
+              description: '症状记录仅作为康复跟踪参考，不能替代专业医疗诊断。如果症状严重或持续不缓解，请及时就医。记录时请尽可能详细描述症状特征，以便医生更好地了解您的情况。',
+              recommendation: '建议定期回顾症状变化趋势，与医生保持沟通。',
+              isElderMode: isElderMode,
             ),
           ],
         ),
@@ -191,6 +213,7 @@ class _AddSymptomScreenState extends State<AddSymptomScreen> {
       );
 
       context.read<SymptomProvider>().addSymptom(symptom);
+      if (!mounted) return;
       Navigator.pop(context, true);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('症状记录已保存')),

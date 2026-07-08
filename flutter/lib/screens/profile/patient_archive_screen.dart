@@ -20,9 +20,20 @@ class PatientArchiveScreen extends StatelessWidget {
         centerTitle: true,
       ),
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppColors.backgroundGradient,
-        ),
+        decoration: isElderMode
+            ? null
+            : BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppColors.archiveTeal.withValues(alpha: 0.06),
+                    AppColors.primaryGreen.withValues(alpha: 0.04),
+                    AppColors.accentBlue.withValues(alpha: 0.04),
+                  ],
+                ),
+              ),
+        color: isElderMode ? AppColors.backgroundLight : null,
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isElderMode ? 20 : 16),
           child: Column(

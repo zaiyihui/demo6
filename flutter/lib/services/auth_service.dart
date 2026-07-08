@@ -1,4 +1,6 @@
+import 'dart:developer' as developer;
 import 'api_service.dart';
+import 'ai_service.dart';
 import '../config/api_constants.dart';
 import '../models/user.dart';
 
@@ -80,12 +82,13 @@ class AuthService {
   Future<bool> logout() async {
     try {
       await _api.post(ApiConstants.logout);
-      await _api.clearToken();
-      return true;
     } catch (e) {
+      developer.log('Logout error: $e');
+    } finally {
       await _api.clearToken();
-      return true;
+      await AIService.clearConfig();
     }
+    return true;
   }
 
   /// 检查是否已登录

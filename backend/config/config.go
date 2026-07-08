@@ -3,12 +3,16 @@ package config
 import (
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Config 应用配置结构体
 type Config struct {
 	// 服务配置
 	ServerPort string
+
+	// CORS配置
+	AllowedOrigins []string
 
 	// 数据库配置
 	DBHost     string
@@ -42,8 +46,17 @@ type Config struct {
 
 // LoadConfig 加载配置
 func LoadConfig() *Config {
+	allowedOrigins := getEnv("ALLOWED_ORIGINS", "http://localhost:8080,http://localhost:3000,http://127.0.0.1:8080")
+	var origins []string
+	if allowedOrigins != "" {
+		for _, origin := range strings.Split(allowedOrigins, ",") {
+			origins = append(origins, strings.TrimSpace(origin))
+		}
+	}
+
 	return &Config{
-		ServerPort: getEnv("SERVER_PORT", "8086"),
+		ServerPort:     getEnv("SERVER_PORT", "8086"),
+		AllowedOrigins: origins,
 
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "3306"),

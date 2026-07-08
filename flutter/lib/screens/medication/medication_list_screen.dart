@@ -4,6 +4,7 @@ import '../../providers/medication_provider.dart';
 import '../../providers/mode_provider.dart';
 import '../../models/medication.dart';
 import 'add_medication_screen.dart';
+import 'medication_interaction_screen.dart';
 import '../../widgets/empty_state.dart';
 
 /// 用药列表页面（按治疗阶段分组）
@@ -46,6 +47,15 @@ class _MedicationListScreenState extends State<MedicationListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('用药管理', style: TextStyle(fontSize: isElderMode ? 22 : 18)),
+        actions: [
+          IconButton(
+            icon: Icon(Icons.warning, size: isElderMode ? 28 : 24),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MedicationInteractionScreen()),
+            ),
+          ),
+        ],
       ),
       body: medications.isEmpty
           ? MedicationEmptyState(

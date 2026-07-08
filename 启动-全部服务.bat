@@ -6,6 +6,9 @@ echo    后端端口: 8086 ^| 前端端口: 5056
 echo ========================================
 echo.
 
+:: 检查并释放端口
+powershell -ExecutionPolicy Bypass -File "%~dp0端口检查与释放.ps1"
+
 :: 检查Go环境
 where go >nul 2>nul
 if %errorlevel% neq 0 (

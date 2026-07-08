@@ -52,7 +52,7 @@ func (s *UserService) UpdateProfile(userID int64, req *UpdateProfileRequest) err
 
 // SwitchModeRequest 切换模式请求
 type SwitchModeRequest struct {
-	Mode int `json:"mode" binding:"required,oneof=0 1"`
+	Mode int `json:"mode" binding:"oneof=0 1"`
 }
 
 // SwitchMode 切换模式

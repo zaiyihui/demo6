@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
 import '../services/user_service.dart';
+import '../utils/error_handler.dart';
 
 /// 用户状态管理
 class UserProvider with ChangeNotifier {
@@ -58,7 +59,14 @@ class UserProvider with ChangeNotifier {
       }
       _error = result.message;
     } catch (e) {
-      _error = '网络错误';
+      final appError = AppError.fromException(e);
+      if (appError.type == ErrorType.network) {
+        _error = '网络连接异常，请检查后端服务是否启动';
+      } else if (appError.type == ErrorType.timeout) {
+        _error = '请求超时，请检查网络连接';
+      } else {
+        _error = '登录失败: ${appError.message}';
+      }
     }
 
     _isLoading = false;
@@ -82,7 +90,14 @@ class UserProvider with ChangeNotifier {
       }
       _error = result.message;
     } catch (e) {
-      _error = '网络错误';
+      final appError = AppError.fromException(e);
+      if (appError.type == ErrorType.network) {
+        _error = '网络连接异常，请检查后端服务是否启动';
+      } else if (appError.type == ErrorType.timeout) {
+        _error = '请求超时，请检查网络连接';
+      } else {
+        _error = '登录失败: ${appError.message}';
+      }
     }
 
     _isLoading = false;
@@ -106,7 +121,14 @@ class UserProvider with ChangeNotifier {
       }
       _error = result.message;
     } catch (e) {
-      _error = '网络错误';
+      final appError = AppError.fromException(e);
+      if (appError.type == ErrorType.network) {
+        _error = '网络连接异常，请检查后端服务是否启动';
+      } else if (appError.type == ErrorType.timeout) {
+        _error = '请求超时，请检查网络连接';
+      } else {
+        _error = '注册失败: ${appError.message}';
+      }
     }
 
     _isLoading = false;

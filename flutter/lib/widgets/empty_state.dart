@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../config/theme.dart';
+import '../utils/color_utils.dart';
 
 class EmptyStateWidget extends StatelessWidget {
   final IconData icon;
@@ -31,7 +32,7 @@ class EmptyStateWidget extends StatelessWidget {
               width: isElderMode ? 160 : 120,
               height: isElderMode ? 160 : 120,
               decoration: BoxDecoration(
-                color: _withAlpha(AppColors.primaryGreenLight, 0.3),
+                color: ColorUtils.withAlpha(AppColors.primaryGreenLight, 0.3),
                 borderRadius: BorderRadius.circular(isElderMode ? 32 : 24),
               ),
               child: Center(
@@ -85,10 +86,6 @@ class EmptyStateWidget extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static Color _withAlpha(Color color, double alpha) {
-    return Color.fromRGBO(color.red, color.green, color.blue, alpha);
   }
 }
 

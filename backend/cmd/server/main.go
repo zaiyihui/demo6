@@ -1,12 +1,13 @@
 package main
 
 import (
-	"log"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"rehabilitation-assistant/config"
+	"rehabilitation-assistant/internal/controller"
 	"rehabilitation-assistant/internal/handler"
 	"rehabilitation-assistant/internal/middleware"
 	"rehabilitation-assistant/internal/repository"
@@ -17,54 +18,93 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+	"go.uber.org/zap"
 )
 
 func main() {
-	// 加载 .env 文件
-	if err := godotenv.Load(); err != nil {
-		log.Println("未找到 .env 文件，使用环境变量或默认配置")
+	// 初始化结构化日志
+	middleware.InitLogger()
+	logger := middleware.GetLogger()
+
+	// 加载 .env 文件（支持从多个位置加载）
+	for _, path := range []string{".env", "../.env", "../../.env", "./backend/.env"} {
+		if err := godotenv.Load(path); err == nil {
+			break
+		}
 	}
 
 	// 加载配置
 	cfg := config.LoadConfig()
 
 	// 安全检查：关键配置必须设置
+	var missingConfigs []string
 	if cfg.JWTSecret == "" {
-		log.Fatal("错误: JWT_SECRET 环境变量未设置")
+		missingConfigs = append(missingConfigs, "JWT_SECRET")
+	}
+	if len(cfg.JWTSecret) < 32 {
+		logger.Fatal("错误: JWT_SECRET 长度至少32个字符")
 	}
 	if cfg.EncryptionKey == "" {
-		log.Fatal("错误: ENCRYPTION_KEY 环境变量未设置")
+		missingConfigs = append(missingConfigs, "ENCRYPTION_KEY")
+	}
+	if len(cfg.EncryptionKey) != 32 {
+		logger.Fatal("错误: ENCRYPTION_KEY 必须为32个字符")
+	}
+	if cfg.DBHost == "" {
+		missingConfigs = append(missingConfigs, "DB_HOST")
+	}
+	if cfg.DBUser == "" {
+		missingConfigs = append(missingConfigs, "DB_USER")
+	}
+	if cfg.DBName == "" {
+		missingConfigs = append(missingConfigs, "DB_NAME")
+	}
+	if cfg.RedisHost == "" {
+		missingConfigs = append(missingConfigs, "REDIS_HOST")
+	}
+
+	if len(missingConfigs) > 0 {
+		logger.Fatal("错误: 关键配置未设置", zap.Strings("missing", missingConfigs))
 	}
 
 	// 初始化加密密钥（32字节用于AES-256）
 	if err := utils.InitEncryption(cfg.EncryptionKey); err != nil {
-		log.Printf("警告: 加密密钥初始化失败: %v，将使用默认密钥（仅用于开发）", err)
+		logger.Fatal("错误: 加密密钥初始化失败", zap.Error(err))
 	}
 
 	// 初始化数据库
 	db, err := database.InitDB(cfg)
 	if err != nil {
-		log.Fatalf("数据库初始化失败: %v", err)
+		logger.Fatal("数据库初始化失败", zap.Error(err))
 	}
-	log.Println("数据库连接成功")
+	logger.Info("数据库连接成功")
 
 	// 初始化Redis
 	rdb := redis.InitRedis(cfg)
-	log.Println("Redis连接成功")
+	logger.Info("Redis连接成功")
 
 	// 初始化限流器
 	rateLimiter := middleware.NewDefaultRateLimiter()
 	strictRateLimiter := middleware.NewStrictRateLimiter()
 
-	// 自动迁移数据库表
-	if err := database.AutoMigrate(db); err != nil {
-		log.Fatalf("数据库迁移失败: %v", err)
+	// 初始化Token黑名单中间件
+	blacklistMiddleware := middleware.NewBlacklistMiddleware(rdb)
+
+	// 初始化迁移服务
+	migrationService := service.NewMigrationService(db, "../database/migrations")
+	if err := migrationService.Initialize(); err != nil {
+		logger.Fatal("初始化迁移服务失败", zap.Error(err))
 	}
-	log.Println("数据库迁移完成")
+
+	// 应用数据库迁移
+	if err := migrationService.Migrate(); err != nil {
+		logger.Fatal("数据库迁移失败", zap.Error(err))
+	}
+	logger.Info("数据库迁移完成")
 
 	// 初始化存储
 	if err := os.MkdirAll(cfg.UploadDir, 0755); err != nil {
-		log.Fatalf("创建上传目录失败: %v", err)
+		logger.Fatal("创建上传目录失败", zap.Error(err))
 	}
 
 	// 初始化Repository层
@@ -101,32 +141,27 @@ func main() {
 	surgeryHandler := handler.NewSurgeryHandler(surgeryService)
 	symptomHandler := handler.NewSymptomHandler(symptomService)
 	dashboardHandler := handler.NewDashboardHandler(dashboardService)
+	apiDocsHandler := handler.NewAPIDocsHandler()
+
+	backupService := service.NewBackupService(db, cfg)
+	backupController := controller.NewBackupController(backupService)
+
+	medicationInteractionService := service.NewMedicationInteractionService(repository.NewMedicationRepository(db))
+	medicationInteractionHandler := handler.NewMedicationInteractionHandler(medicationInteractionService)
 
 	// 设置Gin模式
 	gin.SetMode(gin.ReleaseMode)
 
 	// 创建Gin引擎
 	r := gin.New()
-	r.Use(middleware.Logger())  // 统一日志中间件
+	r.Use(middleware.Logger()) // 统一日志中间件
 	r.Use(gin.Recovery())
 
 	// 全局限流中间件
 	r.Use(middleware.RateLimitMiddleware(rateLimiter))
 
 	// CORS 跨域配置
-	r.Use(func(c *gin.Context) {
-		c.Header("Access-Control-Allow-Origin", "*")
-		c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization, X-Requested-With")
-		c.Header("Access-Control-Expose-Headers", "Content-Length, Content-Type")
-		c.Header("Access-Control-Max-Age", "86400")
-
-		if c.Request.Method == "OPTIONS" {
-			c.AbortWithStatus(204)
-			return
-		}
-		c.Next()
-	})
+	r.Use(middleware.CORSMiddleware(cfg))
 
 	// 静态文件服务
 	r.Static("/uploads", cfg.UploadDir)
@@ -134,6 +169,10 @@ func main() {
 	// API路由组
 	api := r.Group("/api/v1")
 	{
+		// API文档
+		api.GET("/docs", apiDocsHandler.GetDocs)
+		api.GET("/docs/openapi", apiDocsHandler.GetOpenAPI)
+
 		// 认证路由(不需要token)
 		auth := api.Group("/auth")
 		{
@@ -143,11 +182,13 @@ func main() {
 			auth.POST("/register", authHandler.Register)
 			auth.POST("/password_login", authHandler.PasswordLogin)
 			auth.POST("/refresh_token", authHandler.RefreshToken) // 刷新Token
+			auth.POST("/logout", authHandler.Logout)              // 退出登录
 		}
 
 		// 需要token认证的路由
 		protected := api.Group("")
 		protected.Use(middleware.AuthMiddleware(cfg.JWTSecret))
+		protected.Use(blacklistMiddleware.CheckToken())
 		{
 			// 用户相关
 			user := protected.Group("/user")
@@ -177,6 +218,8 @@ func main() {
 				medication.DELETE("/:id", medicationHandler.Delete)
 				medication.POST("/:id/take", medicationHandler.Take)
 				medication.GET("/today", medicationHandler.GetToday)
+				medication.GET("/interactions", medicationInteractionHandler.CheckInteractions)
+				medication.POST("/interactions/check", medicationInteractionHandler.CheckInteractionsByName)
 			}
 
 			// 任务相关
@@ -213,6 +256,7 @@ func main() {
 				symptoms.POST("", symptomHandler.Create)
 				symptoms.PUT("/:id", symptomHandler.Update)
 				symptoms.DELETE("/:id", symptomHandler.Delete)
+				symptoms.GET("/stats", symptomHandler.GetStats)
 			}
 
 			// 亲友管理
@@ -225,15 +269,13 @@ func main() {
 			}
 
 			// 数据备份
-			protected.GET("/backup", func(c *gin.Context) {
-				c.JSON(200, gin.H{"code": 0, "message": "备份功能开发中", "data": gin.H{
-					"last_backup_at": "2024-01-01T00:00:00Z",
-					"status":         "completed",
-				}})
-			})
-			protected.POST("/backup", func(c *gin.Context) {
-				c.JSON(200, gin.H{"code": 0, "message": "备份已启动"})
-			})
+			backup := protected.Group("/backup")
+			{
+				backup.GET("", backupController.GetBackupList)
+				backup.POST("", backupController.CreateBackup)
+				backup.POST("/restore/:id", backupController.RestoreBackup)
+				backup.DELETE("/:id", backupController.DeleteBackup)
+			}
 		}
 	}
 
@@ -242,11 +284,26 @@ func main() {
 		c.JSON(200, gin.H{"status": "ok"})
 	})
 
+	// 启动定时自动备份（每天凌晨1点）
+	go func() {
+		for {
+			now := time.Now()
+			nextBackup := time.Date(now.Year(), now.Month(), now.Day(), 1, 0, 0, 0, now.Location())
+			if now.After(nextBackup) {
+				nextBackup = nextBackup.Add(24 * time.Hour)
+			}
+			sleepDuration := nextBackup.Sub(now)
+			logger.Info("下次自动备份将在", zap.Duration("duration", sleepDuration))
+			time.Sleep(sleepDuration)
+			backupService.AutoBackup()
+		}
+	}()
+
 	// 启动服务器
 	go func() {
-		log.Printf("服务器启动在端口 %s", cfg.ServerPort)
+		logger.Info("服务器启动", zap.String("port", cfg.ServerPort))
 		if err := r.Run(":" + cfg.ServerPort); err != nil {
-			log.Fatalf("服务器启动失败: %v", err)
+			logger.Fatal("服务器启动失败", zap.Error(err))
 		}
 	}()
 
@@ -254,5 +311,5 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
-	log.Println("服务器正在关闭...")
+	logger.Info("服务器正在关闭...")
 }

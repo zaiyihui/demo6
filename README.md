@@ -3,28 +3,28 @@
 ## 一、环境要求
 
 ### 必需环境
-| 环境 | 版本要求 | 检查命令 |
-|------|----------|----------|
-| Go | >= 1.21 | `go version` |
-| Flutter | >= 3.0 | `flutter --version` |
-| MySQL | >= 5.7 | `mysql --version` |
-| Redis | >= 6.0 | `redis-cli --version` |
+| 环境    | 版本要求 | 检查命令              |
+| ------- | -------- | --------------------- |
+| Go      | >= 1.21  | `go version`          |
+| Flutter | >= 3.0   | `flutter --version`   |
+| MySQL   | >= 5.7   | `mysql --version`     |
+| Redis   | >= 6.0   | `redis-cli --version` |
 
 ### 可选工具
-| 工具 | 用途 | 安装命令 |
-|------|------|----------|
-| Air | Go热重载 | `go install github.com/cosmtrek/air@latest` |
+| 工具 | 用途     | 安装命令                                    |
+| ---- | -------- | ------------------------------------------- |
+| Air  | Go热重载 | `go install github.com/cosmtrek/air@latest` |
 
 ---
 
 ## 二、端口配置
 
-| 服务 | 端口 | 说明 |
-|------|------|------|
+| 服务    | 端口     | 说明            |
+| ------- | -------- | --------------- |
 | 后端API | **8086** | Golang HTTP服务 |
 | 前端Web | **5056** | Flutter Web服务 |
-| MySQL | 3306 | 数据库服务 |
-| Redis | 6379 | 缓存服务 |
+| MySQL   | 3306     | 数据库服务      |
+| Redis   | 6379     | 缓存服务        |
 
 ---
 
@@ -207,17 +207,17 @@ CREATE DATABASE rehabilitation CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 ### 环境变量配置
 
-| 变量名 | 默认值 | 说明 |
-|--------|--------|------|
-| SERVER_PORT | 8086 | 后端服务端口 |
-| DB_HOST | localhost | 数据库地址 |
-| DB_PORT | 3306 | 数据库端口 |
-| DB_USER | root | 数据库用户名 |
-| DB_PASSWORD | password | 数据库密码 |
-| DB_NAME | rehabilitation | 数据库名称 |
-| REDIS_HOST | localhost | Redis地址 |
-| REDIS_PORT | 6379 | Redis端口 |
-| JWT_SECRET | rehabilitation-assistant-secret-key-2024 | JWT密钥 |
+| 变量名      | 默认值                                   | 说明         |
+| ----------- | ---------------------------------------- | ------------ |
+| SERVER_PORT | 8086                                     | 后端服务端口 |
+| DB_HOST     | localhost                                | 数据库地址   |
+| DB_PORT     | 3306                                     | 数据库端口   |
+| DB_USER     | root                                     | 数据库用户名 |
+| DB_PASSWORD | password                                 | 数据库密码   |
+| DB_NAME     | rehabilitation                           | 数据库名称   |
+| REDIS_HOST  | localhost                                | Redis地址    |
+| REDIS_PORT  | 6379                                     | Redis端口    |
+| JWT_SECRET  | rehabilitation-assistant-secret-key-2024 | JWT密钥      |
 
 ---
 
@@ -251,10 +251,10 @@ Flutter Web 默认支持热重载，修改代码后按 `r` 键即可热重载。
 
 启动成功后，可通过以下地址访问：
 
-| 服务 | 地址 |
-|------|------|
-| 前端Web | http://localhost:5056 |
-| 后端API | http://localhost:8086/api/v1 |
+| 服务     | 地址                         |
+| -------- | ---------------------------- |
+| 前端Web  | http://localhost:5056        |
+| 后端API  | http://localhost:8086/api/v1 |
 | 健康检查 | http://localhost:8086/health |
 
 ---

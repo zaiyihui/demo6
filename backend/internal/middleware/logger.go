@@ -1,13 +1,26 @@
 package middleware
 
 import (
-	"log"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
-// Logger 中间件 - 统一日志记录
+var logger *zap.Logger
+
+func InitLogger() {
+	var err error
+	logger, err = zap.NewProduction()
+	if err != nil {
+		panic("初始化日志失败: " + err.Error())
+	}
+}
+
+func GetLogger() *zap.Logger {
+	return logger
+}
+
 func Logger() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()
@@ -15,22 +28,19 @@ func Logger() gin.HandlerFunc {
 		method := c.Request.Method
 		clientIP := c.ClientIP()
 
-		// 处理请求
 		c.Next()
 
-		// 记录日志
 		latency := time.Since(start)
 		statusCode := c.Writer.Status()
 		bodySize := c.Writer.Size()
 
-		log.Printf("[%s] %s %s | %d | %v | %d bytes | %s",
-			time.Now().Format("2006-01-02 15:04:05"),
-			method,
-			path,
-			statusCode,
-			latency,
-			bodySize,
-			clientIP,
+		logger.Info("HTTP请求",
+			zap.String("method", method),
+			zap.String("path", path),
+			zap.Int("status_code", statusCode),
+			zap.Duration("latency", latency),
+			zap.Int("body_size", bodySize),
+			zap.String("client_ip", clientIP),
 		)
 	}
 }

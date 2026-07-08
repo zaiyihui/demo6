@@ -4,37 +4,58 @@
 
 USE rehabilitation;
 
--- 备份数据（可选，建议在执行迁移前手动备份）
--- CREATE TABLE medications_backup AS SELECT * FROM medications;
--- CREATE TABLE daily_tasks_backup AS SELECT * FROM daily_tasks;
+SET @col_exists = (
+    SELECT COUNT(*) FROM information_schema.columns 
+    WHERE table_schema = 'rehabilitation' AND table_name = 'medications' AND column_name = 'treatment_phase'
+);
 
--- 1. 为 medications 表添加治疗阶段字段
-ALTER TABLE medications
-ADD COLUMN IF NOT EXISTS treatment_phase TINYINT DEFAULT 2 COMMENT '治疗阶段：1=术前准备, 2=术后恢复, 3=康复训练, 4=维持治疗';
+SET @sql = IF(@col_exists = 0, 
+    'ALTER TABLE medications ADD COLUMN treatment_phase TINYINT DEFAULT 2 COMMENT ''治疗阶段：1=术前准备, 2=术后恢复, 3=康复训练, 4=维持治疗''', 
+    'SELECT ''treatment_phase 已存在'' AS message'
+);
 
--- 添加索引
-ALTER TABLE medications
-ADD INDEX IF NOT EXISTS idx_treatment_phase (treatment_phase);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
--- 2. 为 daily_tasks 表添加用药关联字段
-ALTER TABLE daily_tasks
-ADD COLUMN IF NOT EXISTS medication_id BIGINT COMMENT '关联用药ID';
+SET @idx_exists = (
+    SELECT COUNT(*) FROM information_schema.statistics 
+    WHERE table_schema = 'rehabilitation' AND table_name = 'medications' AND index_name = 'idx_treatment_phase'
+);
 
--- 添加索引
-ALTER TABLE daily_tasks
-ADD INDEX IF NOT EXISTS idx_medication_id (medication_id);
+SET @sql = IF(@idx_exists = 0, 
+    'ALTER TABLE medications ADD INDEX idx_treatment_phase (treatment_phase)', 
+    'SELECT ''idx_treatment_phase 已存在'' AS message'
+);
 
--- 验证迁移结果
-SELECT 
-    'medications表结构验证' AS verification,
-    COUNT(*) AS column_count
-FROM information_schema.columns 
-WHERE table_schema = 'rehabilitation' AND table_name = 'medications';
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
-SELECT 
-    'daily_tasks表结构验证' AS verification,
-    COUNT(*) AS column_count
-FROM information_schema.columns 
-WHERE table_schema = 'rehabilitation' AND table_name = 'daily_tasks';
+SET @col_exists = (
+    SELECT COUNT(*) FROM information_schema.columns 
+    WHERE table_schema = 'rehabilitation' AND table_name = 'daily_tasks' AND column_name = 'medication_id'
+);
 
-SELECT '迁移完成!' AS message;
+SET @sql = IF(@col_exists = 0, 
+    'ALTER TABLE daily_tasks ADD COLUMN medication_id BIGINT COMMENT ''关联用药ID''', 
+    'SELECT ''medication_id 已存在'' AS message'
+);
+
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @idx_exists = (
+    SELECT COUNT(*) FROM information_schema.statistics 
+    WHERE table_schema = 'rehabilitation' AND table_name = 'daily_tasks' AND index_name = 'idx_medication_id'
+);
+
+SET @sql = IF(@idx_exists = 0, 
+    'ALTER TABLE daily_tasks ADD INDEX idx_medication_id (medication_id)', 
+    'SELECT ''idx_medication_id 已存在'' AS message'
+);
+
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
