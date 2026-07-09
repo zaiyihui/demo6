@@ -3,6 +3,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/app_config.dart';
 import '../utils/error_handler.dart';
+import 'mock_service.dart';
+
+class MemoryStorage {
+  final Map<String, String> _data = {};
+
+  String? read(String key) => _data[key];
+  void write(String key, String value) => _data[key] = value;
+  void delete(String key) => _data.remove(key);
+  void clear() => _data.clear();
+}
 
 class CacheEntry {
   final Response response;
@@ -37,7 +47,8 @@ class ApiService {
   String? _token;
   String? _refreshToken;
 
-  final FlutterSecureStorage? _storage;
+  final FlutterSecureStorage? _secureStorage;
+  final MemoryStorage _memoryStorage = MemoryStorage();
   final Map<String, CacheEntry> _cache = {};
   final Map<String, CancelToken> _cancelTokens = {};
   final Map<String, Future<Response>> _pendingRequests = {};
@@ -55,7 +66,7 @@ class ApiService {
     '/family',
   };
 
-  ApiService._internal({bool useStorage = true}) : _storage = useStorage ? const FlutterSecureStorage() : null {
+  ApiService._internal({bool useStorage = true}) : _secureStorage = useStorage ? const FlutterSecureStorage() : null {
     _dio = Dio(BaseOptions(
       baseUrl: AppConfig.apiBaseUrl,
       connectTimeout: const Duration(seconds: 30),
@@ -200,17 +211,29 @@ class ApiService {
   Future<void> setTokens(String? accessToken, String? refreshToken) async {
     _token = accessToken;
     _refreshToken = refreshToken;
-    if (_storage != null) {
-      if (accessToken != null) {
-        await _storage!.write(key: 'token', value: accessToken);
-      } else {
-        await _storage!.delete(key: 'token');
-      }
-      if (refreshToken != null) {
-        await _storage!.write(key: 'refresh_token', value: refreshToken);
-      } else {
-        await _storage!.delete(key: 'refresh_token');
-      }
+    if (accessToken != null) {
+      _memoryStorage.write('token', accessToken);
+    } else {
+      _memoryStorage.delete('token');
+    }
+    if (refreshToken != null) {
+      _memoryStorage.write('refresh_token', refreshToken);
+    } else {
+      _memoryStorage.delete('refresh_token');
+    }
+    if (_secureStorage != null) {
+      try {
+        if (accessToken != null) {
+          await _secureStorage!.write(key: 'token', value: accessToken);
+        } else {
+          await _secureStorage!.delete(key: 'token');
+        }
+        if (refreshToken != null) {
+          await _secureStorage!.write(key: 'refresh_token', value: refreshToken);
+        } else {
+          await _secureStorage!.delete(key: 'refresh_token');
+        }
+      } catch (_) {}
     }
   }
 
@@ -220,16 +243,28 @@ class ApiService {
 
   Future<String?> getToken() async {
     if (_token != null) return _token;
-    if (_storage != null) {
-      _token = await _storage!.read(key: 'token');
+    _token = _memoryStorage.read('token');
+    if (_token == null && _secureStorage != null) {
+      try {
+        _token = await _secureStorage!.read(key: 'token');
+        if (_token != null) {
+          _memoryStorage.write('token', _token!);
+        }
+      } catch (_) {}
     }
     return _token;
   }
 
   Future<String?> getRefreshToken() async {
     if (_refreshToken != null) return _refreshToken;
-    if (_storage != null) {
-      _refreshToken = await _storage!.read(key: 'refresh_token');
+    _refreshToken = _memoryStorage.read('refresh_token');
+    if (_refreshToken == null && _secureStorage != null) {
+      try {
+        _refreshToken = await _secureStorage!.read(key: 'refresh_token');
+        if (_refreshToken != null) {
+          _memoryStorage.write('refresh_token', _refreshToken!);
+        }
+      } catch (_) {}
     }
     return _refreshToken;
   }
@@ -246,6 +281,10 @@ class ApiService {
     int maxRetries = 0,
     Duration? customCacheDuration,
   }) async {
+    if (AppConfig.useMockData) {
+      return _handleMockRequest('GET', path, queryParameters: queryParameters);
+    }
+
     final cacheKey = _generateCacheKey(RequestOptions(
       path: path,
       method: 'GET',
@@ -304,6 +343,10 @@ class ApiService {
     Map<String, dynamic>? queryParameters,
     int maxRetries = 0,
   }) async {
+    if (AppConfig.useMockData) {
+      return _handleMockRequest('POST', path, data: data);
+    }
+
     final cacheKey = _generateCacheKey(RequestOptions(
       path: path,
       method: 'POST',
@@ -349,6 +392,10 @@ class ApiService {
     Map<String, dynamic>? queryParameters,
     int maxRetries = 0,
   }) async {
+    if (AppConfig.useMockData) {
+      return _handleMockRequest('PUT', path, data: data);
+    }
+
     int attempts = 0;
     while (attempts <= maxRetries) {
       try {
@@ -369,6 +416,10 @@ class ApiService {
     Map<String, dynamic>? queryParameters,
     int maxRetries = 0,
   }) async {
+    if (AppConfig.useMockData) {
+      return _handleMockRequest('DELETE', path, data: data);
+    }
+
     int attempts = 0;
     while (attempts <= maxRetries) {
       try {
@@ -410,7 +461,7 @@ class ApiService {
     List<int>? fileBytes,
   }) async {
     late MultipartFile multipartFile;
-    
+
     if (kIsWeb && fileBytes != null) {
       multipartFile = MultipartFile.fromBytes(
         fileBytes,
@@ -422,7 +473,7 @@ class ApiService {
         filename: fileName,
       );
     }
-    
+
     final formData = FormData.fromMap({
       ...?data,
       fileKey: multipartFile,
@@ -439,7 +490,7 @@ class ApiService {
     List<List<int>>? fileBytesList,
   }) async {
     late List<MultipartFile> files;
-    
+
     if (kIsWeb && fileBytesList != null) {
       files = fileBytesList
           .asMap()
@@ -457,7 +508,7 @@ class ApiService {
             )),
       );
     }
-    
+
     final formData = FormData.fromMap({
       ...?data,
       fileKey: files,
@@ -491,5 +542,106 @@ class ApiService {
 
   AppError parseError(dynamic error) {
     return AppError.fromDioError(error);
+  }
+
+  Future<Response> _handleMockRequest(String method, String path,
+      {dynamic data, Map<String, dynamic>? queryParameters}) async {
+    final mockService = MockService();
+    final userId = _parseUserIdFromToken();
+
+    debugPrint('Mock Request: $method $path');
+
+    if (method == 'POST') {
+      if (path.contains('/auth/password_login')) {
+        final username = data['username'] ?? data['phone'] ?? '';
+        final password = data['password'] ?? '';
+        return await mockService.login(username, password);
+      }
+      if (path.contains('/auth/refresh_token')) {
+        return mockService.successResponse({
+          'token': 'mock_refreshed_token',
+          'refresh_token': 'mock_refresh_token',
+        });
+      }
+      if (path.contains('/symptoms')) {
+        return await mockService.submitSymptom(data);
+      }
+      if (path.contains('/tasks/complete')) {
+        final taskId = data['id'] ?? 0;
+        return await mockService.completeTask(taskId);
+      }
+      if (path.contains('/users/mode')) {
+        final mode = data['mode'] ?? 0;
+        return await mockService.switchMode(userId, mode);
+      }
+      if (path.contains('/users/profile')) {
+        return await mockService.updateProfile(userId, data);
+      }
+      if (path.contains('/taboos/search')) {
+        final query = data['query'] ?? '';
+        return await mockService.searchTaboos(query);
+      }
+    }
+
+    if (method == 'GET') {
+      if (path.contains('/user/profile')) {
+        return await mockService.getProfile(userId);
+      }
+      if (path.contains('/dashboard')) {
+        return await mockService.getDashboard(userId);
+      }
+      if (path.contains('/tasks')) {
+        return await mockService.getTasks(userId);
+      }
+      if (path.contains('/symptoms')) {
+        return await mockService.getSymptoms(userId);
+      }
+      if (path.contains('/medications')) {
+        return await mockService.getMedications(userId);
+      }
+      if (path.contains('/complications')) {
+        return await mockService.getComplications(userId);
+      }
+      if (path.contains('/surgery')) {
+        return await mockService.getSurgery(userId);
+      }
+      if (path.contains('/progress')) {
+        return await mockService.getProgress(userId);
+      }
+      if (path.contains('/medical_records')) {
+        return await mockService.getMedicalRecords(userId);
+      }
+      if (path.contains('/family')) {
+        return await mockService.getFamilyMembers(userId);
+      }
+      if (path.contains('/recovery')) {
+        return await mockService.getRecovery(userId);
+      }
+      if (path.contains('/guidance')) {
+        return await mockService.getGuidance(userId);
+      }
+      if (path.contains('/faq')) {
+        return await mockService.getFAQ();
+      }
+      if (path.contains('/emotional')) {
+        return await mockService.getEmotionalSupport(userId);
+      }
+    }
+
+    return mockService.successResponse({'success': true});
+  }
+
+  int _parseUserIdFromToken() {
+    if (_token != null) {
+      try {
+        final parts = _token!.split('_');
+        if (parts.length >= 2) {
+          final username = parts[1];
+          final demoUsers = {'demo1': 1, 'demo2': 2, 'test1': 11, 'test2': 12};
+          return demoUsers[username] ?? 1;
+        }
+      } catch (_) {}
+    }
+    return 1;
   }
 }

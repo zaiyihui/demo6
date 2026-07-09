@@ -4,6 +4,7 @@ import '../../providers/user_provider.dart';
 import '../../services/network_service.dart';
 import '../../widgets/effects/liquid_glass.dart';
 import '../../config/theme.dart';
+import '../../config/app_config.dart';
 import '../../utils/error_handler.dart';
 import '../../screens/home/home_screen.dart';
 
@@ -159,8 +160,7 @@ class _AccountLoginTabState extends State<AccountLoginTab> {
   }
 
   bool _isDemoAccount(String username) {
-    return RegExp(r'^demo[1-2]$').hasMatch(username) || 
-           RegExp(r'^test[1-9]$|^test10$').hasMatch(username);
+    return RegExp(r'^demo[1-2]$').hasMatch(username) || RegExp(r'^test[1-9]$|^test10$').hasMatch(username);
   }
 
   String? _validatePassword(String? value) {
@@ -190,14 +190,17 @@ class _AccountLoginTabState extends State<AccountLoginTab> {
     if (!_formKey.currentState!.validate()) return;
 
     final userProvider = context.read<UserProvider>();
-    final networkService = context.read<NetworkService>();
-    final isConnected = await networkService.checkConnection();
-    if (!isConnected) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('当前无网络连接，请检查网络设置')),
-      );
-      return;
+
+    if (!AppConfig.useMockData) {
+      final networkService = context.read<NetworkService>();
+      final isConnected = await networkService.checkConnection();
+      if (!isConnected) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('当前无网络连接，请检查网络设置')),
+        );
+        return;
+      }
     }
 
     setState(() => _isLoading = true);
