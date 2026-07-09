@@ -25,6 +25,11 @@ func NewBlacklistMiddleware(redisClient *redis.Client) *BlacklistMiddleware {
 
 func (m *BlacklistMiddleware) CheckToken() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if m.redisClient == nil {
+			c.Next()
+			return
+		}
+
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
 			c.Next()
@@ -60,6 +65,10 @@ func (m *BlacklistMiddleware) CheckToken() gin.HandlerFunc {
 }
 
 func (m *BlacklistMiddleware) AddTokenToBlacklist(tokenString string, expireSeconds int64) error {
+	if m.redisClient == nil {
+		zap.L().Warn("Redis不可用，跳过Token黑名单")
+		return nil
+	}
 	ctx := context.Background()
 	key := m.prefix + tokenString
 	
@@ -73,11 +82,17 @@ func (m *BlacklistMiddleware) AddTokenToBlacklist(tokenString string, expireSeco
 }
 
 func (m *BlacklistMiddleware) RemoveTokenFromBlacklist(tokenString string) error {
+	if m.redisClient == nil {
+		return nil
+	}
 	key := m.prefix + tokenString
 	return m.redisClient.Del(context.Background(), key).Err()
 }
 
 func (m *BlacklistMiddleware) AddRefreshTokenToBlacklist(refreshToken string, expireSeconds int64) error {
+	if m.redisClient == nil {
+		return nil
+	}
 	ctx := context.Background()
 	key := "jwt:refresh_blacklist:" + refreshToken
 	
@@ -90,6 +105,9 @@ func (m *BlacklistMiddleware) AddRefreshTokenToBlacklist(refreshToken string, ex
 }
 
 func (m *BlacklistMiddleware) CheckRefreshToken(refreshToken string) (bool, error) {
+	if m.redisClient == nil {
+		return false, nil
+	}
 	key := "jwt:refresh_blacklist:" + refreshToken
 	exists, err := m.redisClient.Exists(context.Background(), key).Result()
 	if err != nil {

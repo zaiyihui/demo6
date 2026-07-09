@@ -45,24 +45,21 @@ func main() {
 		logger.Fatal("错误: JWT_SECRET 长度至少32个字符")
 	}
 	if cfg.EncryptionKey == "" {
-		missingConfigs = append(missingConfigs, "ENCRYPTION_KEY")
-	}
-	if len(cfg.EncryptionKey) != 32 {
+		logger.Warn("警告: ENCRYPTION_KEY 未设置，敏感数据将不加密存储")
+	} else if len(cfg.EncryptionKey) != 32 {
 		logger.Fatal("错误: ENCRYPTION_KEY 必须为32个字符")
 	}
-	if cfg.DBHost == "" {
-		missingConfigs = append(missingConfigs, "DB_HOST")
+	if cfg.DBDriver == "mysql" {
+		if cfg.DBHost == "" {
+			missingConfigs = append(missingConfigs, "DB_HOST")
+		}
+		if cfg.DBUser == "" {
+			missingConfigs = append(missingConfigs, "DB_USER")
+		}
+		if cfg.DBName == "" {
+			missingConfigs = append(missingConfigs, "DB_NAME")
+		}
 	}
-	if cfg.DBUser == "" {
-		missingConfigs = append(missingConfigs, "DB_USER")
-	}
-	if cfg.DBName == "" {
-		missingConfigs = append(missingConfigs, "DB_NAME")
-	}
-	if cfg.RedisHost == "" {
-		missingConfigs = append(missingConfigs, "REDIS_HOST")
-	}
-
 	if len(missingConfigs) > 0 {
 		logger.Fatal("错误: 关键配置未设置", zap.Strings("missing", missingConfigs))
 	}
@@ -79,9 +76,13 @@ func main() {
 	}
 	logger.Info("数据库连接成功")
 
-	// 初始化Redis
+	// 初始化Redis（可选）
 	rdb := redis.InitRedis(cfg)
-	logger.Info("Redis连接成功")
+	if rdb == nil {
+		logger.Warn("Redis不可用，将使用内存缓存模式")
+	} else {
+		logger.Info("Redis连接成功")
+	}
 
 	// 初始化限流器
 	rateLimiter := middleware.NewDefaultRateLimiter()

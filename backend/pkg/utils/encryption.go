@@ -17,6 +17,10 @@ var encryptionKey []byte
 
 // InitEncryption 初始化加密密钥
 func InitEncryption(key string) error {
+	if key == "" {
+		encryptionKey = nil
+		return nil
+	}
 	if len(key) != 32 {
 		return errors.New("加密密钥长度必须为32字节")
 	}

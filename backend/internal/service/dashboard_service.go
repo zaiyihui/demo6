@@ -44,25 +44,39 @@ func NewDashboardService(
 
 // GetDashboard 获取首页仪表盘数据
 func (s *DashboardService) GetDashboard(userID int64) (*model.DashboardResponse, error) {
-	// 尝试从缓存获取
-	ctx := context.Background()
-	cacheKey := fmt.Sprintf("dashboard:%d", userID)
-	cached, err := s.redis.Get(ctx, cacheKey).Result()
-	if err == nil {
-		var dashboard model.DashboardResponse
-		if json.Unmarshal([]byte(cached), &dashboard) == nil {
-			return &dashboard, nil
+	if s.redis != nil {
+		ctx := context.Background()
+		cacheKey := fmt.Sprintf("dashboard:%d", userID)
+		cached, err := s.redis.Get(ctx, cacheKey).Result()
+		if err == nil {
+			var dashboard model.DashboardResponse
+			if json.Unmarshal([]byte(cached), &dashboard) == nil {
+				return &dashboard, nil
+			}
 		}
+
+		dashboard, err := s.fetchDashboardData(userID)
+		if err != nil {
+			return nil, err
+		}
+
+		data, _ := json.Marshal(dashboard)
+		s.redis.Set(ctx, cacheKey, data, 5*time.Minute)
+
+		return dashboard, nil
 	}
 
-	// 并行获取各模块数据
+	return s.fetchDashboardData(userID)
+}
+
+// fetchDashboardData 从数据库获取仪表盘数据
+func (s *DashboardService) fetchDashboardData(userID int64) (*model.DashboardResponse, error) {
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 
 	dashboard := &model.DashboardResponse{}
 	errors := make([]error, 0)
 
-	// 获取用户信息
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -78,7 +92,6 @@ func (s *DashboardService) GetDashboard(userID int64) (*model.DashboardResponse,
 		}
 	}()
 
-	// 获取今日用药
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -94,7 +107,6 @@ func (s *DashboardService) GetDashboard(userID int64) (*model.DashboardResponse,
 		}
 	}()
 
-	// 获取任务列表
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -110,7 +122,6 @@ func (s *DashboardService) GetDashboard(userID int64) (*model.DashboardResponse,
 		}
 	}()
 
-	// 获取康复进度
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -126,7 +137,6 @@ func (s *DashboardService) GetDashboard(userID int64) (*model.DashboardResponse,
 		}
 	}()
 
-	// 获取最新医嘱记录
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -144,11 +154,6 @@ func (s *DashboardService) GetDashboard(userID int64) (*model.DashboardResponse,
 
 	wg.Wait()
 
-	// 写入缓存(5分钟)
-	data, _ := json.Marshal(dashboard)
-	s.redis.Set(ctx, cacheKey, data, 5*time.Minute)
-
-	// 如果有部分错误，返回数据但记录错误
 	if len(errors) > 0 && dashboard.User == nil {
 		return nil, errors[0]
 	}
@@ -275,6 +280,9 @@ func (s *DashboardService) getLatestMedicalRecord(userID int64) (*model.MedicalR
 
 // ClearCache 清除仪表盘缓存
 func (s *DashboardService) ClearCache(userID int64) {
+	if s.redis == nil {
+		return
+	}
 	ctx := context.Background()
 	cacheKey := fmt.Sprintf("dashboard:%d", userID)
 	s.redis.Del(ctx, cacheKey)

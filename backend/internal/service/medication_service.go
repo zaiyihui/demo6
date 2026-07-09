@@ -80,18 +80,33 @@ func (s *MedicationService) Create(userID int64, req *CreateMedicationRequest) (
 
 // GetList 获取药品列表
 func (s *MedicationService) GetList(userID int64) ([]*model.MedicationResponse, error) {
-	// 尝试从缓存获取
-	ctx := context.Background()
-	cacheKey := fmt.Sprintf("medications:%d", userID)
-	cached, err := s.redis.Get(ctx, cacheKey).Result()
-	if err == nil {
-		var medications []*model.MedicationResponse
-		if json.Unmarshal([]byte(cached), &medications) == nil {
-			return medications, nil
+	if s.redis != nil {
+		ctx := context.Background()
+		cacheKey := fmt.Sprintf("medications:%d", userID)
+		cached, err := s.redis.Get(ctx, cacheKey).Result()
+		if err == nil {
+			var medications []*model.MedicationResponse
+			if json.Unmarshal([]byte(cached), &medications) == nil {
+				return medications, nil
+			}
 		}
+
+		dbMedications, err := s.medicationRepo.GetByUserID(userID)
+		if err != nil {
+			return nil, fmt.Errorf("获取药品列表失败: %w", err)
+		}
+
+		medications := make([]*model.MedicationResponse, len(dbMedications))
+		for i, m := range dbMedications {
+			medications[i] = m.ToResponse()
+		}
+
+		data, _ := json.Marshal(medications)
+		s.redis.Set(ctx, cacheKey, data, 5*time.Minute)
+
+		return medications, nil
 	}
 
-	// 从数据库获取
 	dbMedications, err := s.medicationRepo.GetByUserID(userID)
 	if err != nil {
 		return nil, fmt.Errorf("获取药品列表失败: %w", err)
@@ -101,10 +116,6 @@ func (s *MedicationService) GetList(userID int64) ([]*model.MedicationResponse, 
 	for i, m := range dbMedications {
 		medications[i] = m.ToResponse()
 	}
-
-	// 写入缓存(5分钟)
-	data, _ := json.Marshal(medications)
-	s.redis.Set(ctx, cacheKey, data, 5*time.Minute)
 
 	return medications, nil
 }
@@ -276,6 +287,9 @@ func (s *MedicationService) GetToday(userID int64) (*TodayMedicationResponse, er
 
 // clearCache 清除缓存
 func (s *MedicationService) clearCache(userID int64) {
+	if s.redis == nil {
+		return
+	}
 	ctx := context.Background()
 	cacheKey := fmt.Sprintf("medications:%d", userID)
 	s.redis.Del(ctx, cacheKey)

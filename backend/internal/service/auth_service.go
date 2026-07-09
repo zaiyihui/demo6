@@ -173,6 +173,11 @@ type LogoutRequest struct {
 
 // Logout 退出登录
 func (s *AuthService) Logout(userID int64, token string) error {
+	if s.redis == nil {
+		zap.L().Warn("Redis不可用，跳过Token黑名单")
+		return nil
+	}
+	
 	ctx := context.Background()
 	
 	tokenKey := s.tokenBlacklistKeyPrefix + token
@@ -194,6 +199,11 @@ func (s *AuthService) Logout(userID int64, token string) error {
 
 // LogoutWithRefreshToken 退出登录（包含刷新Token）
 func (s *AuthService) LogoutWithRefreshToken(userID int64, token string, refreshToken string) error {
+	if s.redis == nil {
+		zap.L().Warn("Redis不可用，跳过Token黑名单")
+		return nil
+	}
+	
 	if err := s.Logout(userID, token); err != nil {
 		return err
 	}

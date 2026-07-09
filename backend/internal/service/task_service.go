@@ -61,18 +61,33 @@ func (s *TaskService) Create(userID int64, req *CreateTaskRequest) (*model.Daily
 
 // GetList 获取任务列表
 func (s *TaskService) GetList(userID int64) ([]*model.TaskResponse, error) {
-	// 尝试从缓存获取
-	ctx := context.Background()
-	cacheKey := fmt.Sprintf("tasks:%d", userID)
-	cached, err := s.redis.Get(ctx, cacheKey).Result()
-	if err == nil {
-		var tasks []*model.TaskResponse
-		if json.Unmarshal([]byte(cached), &tasks) == nil {
-			return tasks, nil
+	if s.redis != nil {
+		ctx := context.Background()
+		cacheKey := fmt.Sprintf("tasks:%d", userID)
+		cached, err := s.redis.Get(ctx, cacheKey).Result()
+		if err == nil {
+			var tasks []*model.TaskResponse
+			if json.Unmarshal([]byte(cached), &tasks) == nil {
+				return tasks, nil
+			}
 		}
+
+		dbTasks, err := s.taskRepo.GetByUserID(userID)
+		if err != nil {
+			return nil, fmt.Errorf("获取任务列表失败: %w", err)
+		}
+
+		tasks := make([]*model.TaskResponse, len(dbTasks))
+		for i, t := range dbTasks {
+			tasks[i] = t.ToResponse()
+		}
+
+		data, _ := json.Marshal(tasks)
+		s.redis.Set(ctx, cacheKey, data, 2*time.Minute)
+
+		return tasks, nil
 	}
 
-	// 从数据库获取
 	dbTasks, err := s.taskRepo.GetByUserID(userID)
 	if err != nil {
 		return nil, fmt.Errorf("获取任务列表失败: %w", err)
@@ -82,10 +97,6 @@ func (s *TaskService) GetList(userID int64) ([]*model.TaskResponse, error) {
 	for i, t := range dbTasks {
 		tasks[i] = t.ToResponse()
 	}
-
-	// 写入缓存(2分钟)
-	data, _ := json.Marshal(tasks)
-	s.redis.Set(ctx, cacheKey, data, 2*time.Minute)
 
 	return tasks, nil
 }
@@ -177,6 +188,9 @@ func (s *TaskService) Complete(userID, taskID int64) error {
 
 // clearCache 清除缓存
 func (s *TaskService) clearCache(userID int64) {
+	if s.redis == nil {
+		return
+	}
 	ctx := context.Background()
 	cacheKey := fmt.Sprintf("tasks:%d", userID)
 	s.redis.Del(ctx, cacheKey)
