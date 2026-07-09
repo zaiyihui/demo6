@@ -3,18 +3,18 @@ $BACKEND_DIR = "/home/ubuntu/demo6/backend"
 $FRONTEND_DIR = "/home/ubuntu/demo6/build/web"
 
 Write-Host "`n=== 1. 上传后端代码 ===" -ForegroundColor Cyan
-ssh ${SERVER} "mkdir -p ${BACKEND_DIR}"
-scp -r D:\BC\xiangmu\demo6\backend\cmd "${SERVER}:${BACKEND_DIR}/"
-scp -r D:\BC\xiangmu\demo6\backend\config "${SERVER}:${BACKEND_DIR}/"
-scp -r D:\BC\xiangmu\demo6\backend\internal "${SERVER}:${BACKEND_DIR}/"
-scp -r D:\BC\xiangmu\demo6\backend\pkg "${SERVER}:${BACKEND_DIR}/"
-scp D:\BC\xiangmu\demo6\backend\go.mod D:\BC\xiangmu\demo6\backend\go.sum "${SERVER}:${BACKEND_DIR}/"
+ssh $SERVER "mkdir -p $BACKEND_DIR"
+scp -r D:\BC\xiangmu\demo6\backend\cmd "${SERVER}:$BACKEND_DIR/"
+scp -r D:\BC\xiangmu\demo6\backend\config "${SERVER}:$BACKEND_DIR/"
+scp -r D:\BC\xiangmu\demo6\backend\internal "${SERVER}:$BACKEND_DIR/"
+scp -r D:\BC\xiangmu\demo6\backend\pkg "${SERVER}:$BACKEND_DIR/"
+scp D:\BC\xiangmu\demo6\backend\go.mod D:\BC\xiangmu\demo6\backend\go.sum "${SERVER}:$BACKEND_DIR/"
 
 Write-Host "`n=== 2. 编译后端 ===" -ForegroundColor Cyan
-ssh ${SERVER} "cd ${BACKEND_DIR} && go build -o demo6-server cmd/server/main.go"
+ssh $SERVER "cd $BACKEND_DIR && go build -o demo6-server cmd/server/main.go"
 
 Write-Host "`n=== 3. 创建数据目录 ===" -ForegroundColor Cyan
-ssh ${SERVER} "mkdir -p ${BACKEND_DIR}/data"
+ssh $SERVER "mkdir -p $BACKEND_DIR/data"
 
 Write-Host "`n=== 4. 创建 Supervisor 配置 ===" -ForegroundColor Cyan
 $supervisorConfig = @"
@@ -30,15 +30,15 @@ stdout_logfile=/var/log/demo6-backend.out.log
 "@
 [System.IO.File]::WriteAllText("demo6-backend.conf", $supervisorConfig)
 scp demo6-backend.conf "${SERVER}:/tmp/"
-ssh ${SERVER} "sudo cp /tmp/demo6-backend.conf /etc/supervisor/conf.d/"
+ssh $SERVER "sudo cp /tmp/demo6-backend.conf /etc/supervisor/conf.d/"
 Remove-Item demo6-backend.conf
 
 Write-Host "`n=== 5. 启动后端服务 ===" -ForegroundColor Cyan
-ssh ${SERVER} "sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl start demo6-backend"
+ssh $SERVER "sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl start demo6-backend"
 
 Write-Host "`n=== 6. 上传前端文件 ===" -ForegroundColor Cyan
-ssh ${SERVER} "mkdir -p ${FRONTEND_DIR} && rm -rf ${FRONTEND_DIR}/*"
-scp -r D:\BC\xiangmu\demo6\flutter\build\web\* "${SERVER}:${FRONTEND_DIR}/"
+ssh $SERVER "mkdir -p $FRONTEND_DIR && rm -rf $FRONTEND_DIR/*"
+scp -r D:\BC\xiangmu\demo6\flutter\build\web\* "${SERVER}:$FRONTEND_DIR/"
 
 Write-Host "`n=== 7. 创建 Nginx 配置 ===" -ForegroundColor Cyan
 $nginxConfig = @"
@@ -66,12 +66,12 @@ server {
 "@
 [System.IO.File]::WriteAllText("demo6-nginx.conf", $nginxConfig)
 scp demo6-nginx.conf "${SERVER}:/tmp/"
-ssh ${SERVER} "sudo cp /tmp/demo6-nginx.conf /etc/nginx/sites-available/demo6 && sudo ln -sf /etc/nginx/sites-available/demo6 /etc/nginx/sites-enabled/demo6 && sudo nginx -t && sudo systemctl reload nginx"
+ssh $SERVER "sudo cp /tmp/demo6-nginx.conf /etc/nginx/sites-available/demo6 && sudo ln -sf /etc/nginx/sites-available/demo6 /etc/nginx/sites-enabled/demo6 && sudo nginx -t && sudo systemctl reload nginx"
 Remove-Item demo6-nginx.conf
 
 Write-Host "`n=== 8. 验证部署 ===" -ForegroundColor Cyan
-ssh ${SERVER} "curl -s http://127.0.0.1:8086/health"
-ssh ${SERVER} "curl -s http://127.0.0.1:5056 | head -20"
+ssh $SERVER "curl -s http://127.0.0.1:8086/health"
+ssh $SERVER "curl -s http://127.0.0.1:5056 | head -20"
 
 Write-Host "`n=== 部署完成！===" -ForegroundColor Green
 Write-Host "请在腾讯云控制台防火墙中放行 5056 端口"

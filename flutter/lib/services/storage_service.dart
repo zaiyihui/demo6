@@ -26,24 +26,45 @@ class SecureStorageService extends StorageService {
 }
 
 class WebStorageService extends StorageService {
+  final Map<String, String> _fallbackStorage = {};
+
   @override
   Future<String?> read(String key) async {
-    return _getStorage()[key];
+    final storage = _getStorage();
+    if (storage != null) {
+      return storage[key];
+    }
+    return _fallbackStorage[key];
   }
 
   @override
   Future<void> write(String key, String value) async {
-    _getStorage()[key] = value;
+    final storage = _getStorage();
+    if (storage != null) {
+      storage[key] = value;
+    } else {
+      _fallbackStorage[key] = value;
+    }
   }
 
   @override
   Future<void> delete(String key) async {
-    _getStorage().removeItem(key);
+    final storage = _getStorage();
+    if (storage != null) {
+      storage.removeItem(key);
+    } else {
+      _fallbackStorage.remove(key);
+    }
   }
 
   @override
   Future<void> deleteAll() async {
-    _getStorage().clear();
+    final storage = _getStorage();
+    if (storage != null) {
+      storage.clear();
+    } else {
+      _fallbackStorage.clear();
+    }
   }
 
   dynamic _getStorage() {
