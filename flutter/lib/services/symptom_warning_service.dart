@@ -1,5 +1,105 @@
 class SymptomWarningService {
   static final Map<String, SymptomWarning> _warnings = {
+    // ---------- 眼部术后专用紧急预警（SMILE / 全飞秒） ----------
+    '剧烈眼痛': SymptomWarning(
+      symptomName: '剧烈眼痛',
+      icon: '😵',
+      warningLevel: WarningLevel.critical,
+      description: '全飞秒术后剧烈眼痛属于异常信号，可能提示角膜问题',
+      conditions: [
+        WarningCondition(
+          threshold: '出现难以忍受的眼痛',
+          message: '剧烈眼痛不属于正常恢复表现',
+          action: '立即联系运城眼科医院：0359-2222326，切勿揉眼',
+        ),
+      ],
+      relatedComplications: ['角膜瓣移位', '感染性角膜炎', '高眼压'],
+    ),
+    '视力突然明显下降': SymptomWarning(
+      symptomName: '视力突然明显下降',
+      icon: '🌫️',
+      warningLevel: WarningLevel.critical,
+      description: '如蒙黑布般的视力突然下降需要立即就医',
+      conditions: [
+        WarningCondition(
+          threshold: '突然看不清，如蒙黑布',
+          message: '可能提示角膜或眼底急性问题',
+          action: '立即联系医院：0359-2222326',
+        ),
+      ],
+      relatedComplications: ['角膜回退', '角膜水肿加重', '眼底问题'],
+    ),
+    '黄绿色脓性分泌物': SymptomWarning(
+      symptomName: '黄绿色脓性分泌物',
+      icon: '💛',
+      warningLevel: WarningLevel.critical,
+      description: '大量黄绿色分泌物高度提示细菌感染',
+      conditions: [
+        WarningCondition(
+          threshold: '分泌物多、颜色黄绿、呈脓性',
+          message: '可能存在细菌性感染',
+          action: '立即联系医院：0359-2222326，用无菌棉签从内向外擦拭',
+        ),
+      ],
+      relatedComplications: ['细菌性结膜炎', '角膜炎'],
+    ),
+    '严重畏光睁不开眼': SymptomWarning(
+      symptomName: '严重畏光睁不开眼',
+      icon: '☀️',
+      warningLevel: WarningLevel.critical,
+      description: '极度畏光提示角膜上皮或炎症异常',
+      conditions: [
+        WarningCondition(
+          threshold: '无法睁眼，遇光剧痛',
+          message: '属于异常恢复情况',
+          action: '立即联系医院：0359-2222326',
+        ),
+      ],
+      relatedComplications: ['角膜上皮缺损', '严重炎症反应'],
+    ),
+    '眼球红紫伴头痛': SymptomWarning(
+      symptomName: '眼球红紫伴头痛',
+      icon: '🟣',
+      warningLevel: WarningLevel.critical,
+      description: '眼球红得发紫并伴随头痛，高度警惕眼压异常',
+      conditions: [
+        WarningCondition(
+          threshold: '眼球深红发紫+同侧头痛',
+          message: '可能提示眼压升高或其他严重问题',
+          action: '立即联系医院：0359-2222326',
+        ),
+      ],
+      relatedComplications: ['激素性高眼压', '青光眼急性发作'],
+    ),
+    '眼球红血丝/血雾': SymptomWarning(
+      symptomName: '眼球红血丝/血雾',
+      icon: '🩸',
+      warningLevel: WarningLevel.medium,
+      description: '术后第1天常见结膜下出血，属正常恢复',
+      conditions: [
+        WarningCondition(
+          threshold: '仅白眼球上有片状红血丝/血雾',
+          message: '结膜下出血，负压吸引或紧张导致，良性',
+          action: '无需特殊处理，1-2周自行消退；如范围持续扩大再联系医生',
+        ),
+      ],
+      relatedComplications: ['结膜下出血（良性）'],
+    ),
+    '视力雾感波动': SymptomWarning(
+      symptomName: '视力雾感波动',
+      icon: '🌁',
+      warningLevel: WarningLevel.medium,
+      description: '术后初期角膜水肿与泪膜不稳定会导致雾感',
+      conditions: [
+        WarningCondition(
+          threshold: '轻微雾感、时好时坏，非突然黑蒙',
+          message: '属于正常恢复期表现',
+          action: '多闭眼休息，按时滴药；突然下降按重症处理',
+        ),
+      ],
+      relatedComplications: ['角膜水肿', '泪膜不稳定'],
+    ),
+    // ---------- 通用术后预警（原有） ----------
     '发热': SymptomWarning(
       symptomName: '发热',
       icon: '🌡️',

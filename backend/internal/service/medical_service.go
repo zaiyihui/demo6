@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,37 +37,111 @@ type UploadRequest struct {
 	Type     string // image/pdf
 }
 
+var (
+	allowedImageMIMEs = map[string]bool{
+		"image/jpeg": true,
+		"image/jpg":  true,
+		"image/png":  true,
+		"image/gif":  true,
+		"image/webp": true,
+	}
+	allowedImageExts = map[string]bool{
+		".jpg":  true,
+		".jpeg": true,
+		".png":  true,
+		".gif":  true,
+		".webp": true,
+	}
+	allowedPDFMIMEs = map[string]bool{
+		"application/pdf": true,
+	}
+	allowedPDFExts = map[string]bool{
+		".pdf": true,
+	}
+)
+
+func detectMIMEType(data []byte) string {
+	if bytes.HasPrefix(data, []byte("%PDF-")) {
+		return "application/pdf"
+	}
+	if bytes.HasPrefix(data, []byte("\xFF\xD8\xFF")) {
+		return "image/jpeg"
+	}
+	if bytes.HasPrefix(data, []byte("\x89\x50\x4E\x47\x0D\x0A\x1A\x0A")) {
+		return "image/png"
+	}
+	if bytes.HasPrefix(data, []byte("GIF8")) {
+		return "image/gif"
+	}
+	if bytes.HasPrefix(data, []byte("RIFF")) && bytes.HasPrefix(data[8:], []byte("WEBP")) {
+		return "image/webp"
+	}
+	return ""
+}
+
 // Upload 上传医嘱文件
 func (s *MedicalService) Upload(userID int64, req *UploadRequest) (*model.MedicalRecord, error) {
-	// 确定文件类型
 	var recordType model.RecordType
+	var allowedMIMEs, allowedExts map[string]bool
+
 	switch req.Type {
 	case "image":
 		recordType = model.RecordTypeImage
+		allowedMIMEs = allowedImageMIMEs
+		allowedExts = allowedImageExts
 	case "pdf":
 		recordType = model.RecordTypePDF
+		allowedMIMEs = allowedPDFMIMEs
+		allowedExts = allowedPDFExts
 	default:
-		return nil, errors.New("不支持的文件类型")
+		return nil, errors.New("不支持的文件类型，请选择image或pdf")
 	}
 
-	// 生成唯一文件名
 	ext := filepath.Ext(req.FileName)
-	if ext == "" {
-		ext = ".jpg" // 默认扩展名
+	if ext == "" || !allowedExts[ext] {
+		return nil, errors.New("文件扩展名不允许")
 	}
+
+	buffer := make([]byte, 512)
+	readLen, err := req.File.Read(buffer)
+	if err != nil && err != io.EOF {
+		return nil, errors.New("文件读取失败")
+	}
+	if readLen == 0 {
+		return nil, errors.New("文件内容为空")
+	}
+
+	mimeType := detectMIMEType(buffer[:readLen])
+	if mimeType == "" || !allowedMIMEs[mimeType] {
+		return nil, errors.New("文件内容与类型不匹配，请检查文件是否损坏")
+	}
+
+	if _, err := req.File.Seek(0, io.SeekStart); err != nil {
+		return nil, errors.New("文件重置失败")
+	}
+
 	filename := fmt.Sprintf("%d_%d%s", userID, time.Now().UnixNano(), ext)
 	filePath := filepath.Join(s.cfg.UploadDir, filename)
 
-	// 创建目标文件
 	dst, err := os.Create(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("创建文件失败: %w", err)
 	}
 	defer dst.Close()
 
-	// 复制文件内容
-	if _, err := io.Copy(dst, req.File); err != nil {
+	var reader io.Reader = req.File
+	if s.cfg.MaxSize > 0 {
+		reader = io.LimitReader(req.File, s.cfg.MaxSize+1)
+	}
+
+	copyN, err := io.Copy(dst, reader)
+	if err != nil {
 		return nil, fmt.Errorf("保存文件失败: %w", err)
+	}
+
+	if s.cfg.MaxSize > 0 && copyN > s.cfg.MaxSize {
+		os.Remove(filePath)
+		return nil, fmt.Errorf("文件大小超过限制(最大%dMB)", s.cfg.MaxSize/(1024*1024))
 	}
 
 	// 创建记录
@@ -232,3 +307,5 @@ func (s *MedicalService) Delete(userID, recordID int64) error {
 
 	return s.medicalRepo.Delete(recordID)
 }
+
+

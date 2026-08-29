@@ -29,32 +29,64 @@ func NewMedicationService(medicationRepo *repository.MedicationRepository, redis
 
 // CreateMedicationRequest 创建药品请求
 type CreateMedicationRequest struct {
-	Name            string   `json:"name" binding:"required"`
-	Dosage          string   `json:"dosage"`
-	UsageType       int      `json:"usage_type" binding:"required,oneof=1 2 3"`
-	Frequency       string   `json:"frequency"`
-	ReminderTimes   []string `json:"reminder_times"`
-	VideoURL        string   `json:"video_url"`
-	TreatmentPhase  int      `json:"treatment_phase"`
-	StartDate       string   `json:"start_date"`
-	EndDate         string   `json:"end_date"`
+	Name           string   `json:"name" binding:"required"`
+	Brand          string   `json:"brand"`
+	Dosage         string   `json:"dosage"`
+	UsageType      int      `json:"usage_type" binding:"required,oneof=1 2 3 4"`
+	Frequency      string   `json:"frequency"`
+	ReminderTimes  []string `json:"reminder_times"`
+	VideoURL       string   `json:"video_url"`
+	TreatmentPhase int      `json:"treatment_phase"`
+	StartDate      string   `json:"start_date"`
+	EndDate        string   `json:"end_date"`
+	// 滴眼扩展字段
+	Eyes                    string          `json:"eyes"`
+	SingleUse               bool            `json:"single_use"`
+	PreservativeFree        bool            `json:"preservative_free"`
+	PackageType             string          `json:"package_type"`
+	PackageNote             string          `json:"package_note"`
+	Category                string          `json:"category"`
+	Action                  string          `json:"action"`
+	IntervalMinutesBetween  int             `json:"interval_minutes_between_drugs"`
+	DropOrderPriority       int             `json:"drop_order_priority"`
+	CanExtraDose            bool            `json:"can_extra_dose"`
+	ExtraDoseTrigger        string          `json:"extra_dose_trigger"`
+	SpecialInstructions     []string        `json:"special_instructions"`
+	TaperRule               *model.TaperRule `json:"taper_rule"`
 }
 
 // Create 创建药品
 func (s *MedicationService) Create(userID int64, req *CreateMedicationRequest) (*model.Medication, error) {
 	medication := &model.Medication{
-		UserID:         userID,
-		Name:           req.Name,
-		Dosage:         req.Dosage,
-		UsageType:      model.MedicationUsageType(req.UsageType),
-		Frequency:      req.Frequency,
-		VideoURL:       req.VideoURL,
-		TreatmentPhase: model.TreatmentPhase(req.TreatmentPhase),
+		UserID:                userID,
+		Name:                  req.Name,
+		Brand:                 req.Brand,
+		Dosage:                req.Dosage,
+		UsageType:             model.MedicationUsageType(req.UsageType),
+		Frequency:             req.Frequency,
+		VideoURL:              req.VideoURL,
+		TreatmentPhase:        model.TreatmentPhase(req.TreatmentPhase),
+		Eyes:                  req.Eyes,
+		SingleUse:             req.SingleUse,
+		PreservativeFree:      req.PreservativeFree,
+		PackageType:           req.PackageType,
+		PackageNote:           req.PackageNote,
+		Category:              req.Category,
+		Action:                req.Action,
+		IntervalBetweenDrugs:  req.IntervalMinutesBetween,
+		DropOrderPriority:     req.DropOrderPriority,
+		CanExtraDose:          req.CanExtraDose,
+		ExtraDoseTrigger:      req.ExtraDoseTrigger,
 	}
 	if medication.TreatmentPhase == 0 {
 		medication.TreatmentPhase = model.PhasePostoperative
 	}
+	if medication.IntervalBetweenDrugs == 0 {
+		medication.IntervalBetweenDrugs = 5
+	}
 	medication.SetReminderTimes(req.ReminderTimes)
+	medication.SetSpecialInstructions(req.SpecialInstructions)
+	medication.SetTaperRule(req.TaperRule)
 
 	// 解析日期
 	if req.StartDate != "" {
@@ -122,15 +154,30 @@ func (s *MedicationService) GetList(userID int64) ([]*model.MedicationResponse, 
 
 // UpdateMedicationRequest 更新药品请求
 type UpdateMedicationRequest struct {
-	Name            string   `json:"name"`
-	Dosage          string   `json:"dosage"`
-	UsageType       int      `json:"usage_type"`
-	Frequency       string   `json:"frequency"`
-	ReminderTimes   []string `json:"reminder_times"`
-	VideoURL        string   `json:"video_url"`
-	TreatmentPhase  int      `json:"treatment_phase"`
-	StartDate       string   `json:"start_date"`
-	EndDate         string   `json:"end_date"`
+	Name           string   `json:"name"`
+	Brand          string   `json:"brand"`
+	Dosage         string   `json:"dosage"`
+	UsageType      int      `json:"usage_type"`
+	Frequency      string   `json:"frequency"`
+	ReminderTimes  []string `json:"reminder_times"`
+	VideoURL       string   `json:"video_url"`
+	TreatmentPhase int      `json:"treatment_phase"`
+	StartDate      string   `json:"start_date"`
+	EndDate        string   `json:"end_date"`
+	// 滴眼扩展字段（布尔用指针区分"未传"与"传false"）
+	Eyes                   string           `json:"eyes"`
+	SingleUse              *bool            `json:"single_use"`
+	PreservativeFree       *bool            `json:"preservative_free"`
+	PackageType            string           `json:"package_type"`
+	PackageNote            string           `json:"package_note"`
+	Category               string           `json:"category"`
+	Action                 string           `json:"action"`
+	IntervalMinutesBetween int              `json:"interval_minutes_between_drugs"`
+	DropOrderPriority      int              `json:"drop_order_priority"`
+	CanExtraDose           *bool            `json:"can_extra_dose"`
+	ExtraDoseTrigger       string           `json:"extra_dose_trigger"`
+	SpecialInstructions    []string         `json:"special_instructions"`
+	TaperRule              *model.TaperRule `json:"taper_rule"`
 }
 
 // Update 更新药品
@@ -145,6 +192,9 @@ func (s *MedicationService) Update(userID, medicationID int64, req *UpdateMedica
 
 	if req.Name != "" {
 		medication.Name = req.Name
+	}
+	if req.Brand != "" {
+		medication.Brand = req.Brand
 	}
 	if req.Dosage != "" {
 		medication.Dosage = req.Dosage
@@ -173,6 +223,46 @@ func (s *MedicationService) Update(userID, medicationID int64, req *UpdateMedica
 		if t, err := time.Parse("2006-01-02", req.EndDate); err == nil {
 			medication.EndDate = t
 		}
+	}
+	// 滴眼扩展字段
+	if req.Eyes != "" {
+		medication.Eyes = req.Eyes
+	}
+	if req.SingleUse != nil {
+		medication.SingleUse = *req.SingleUse
+	}
+	if req.PreservativeFree != nil {
+		medication.PreservativeFree = *req.PreservativeFree
+	}
+	if req.PackageType != "" {
+		medication.PackageType = req.PackageType
+	}
+	if req.PackageNote != "" {
+		medication.PackageNote = req.PackageNote
+	}
+	if req.Category != "" {
+		medication.Category = req.Category
+	}
+	if req.Action != "" {
+		medication.Action = req.Action
+	}
+	if req.IntervalMinutesBetween > 0 {
+		medication.IntervalBetweenDrugs = req.IntervalMinutesBetween
+	}
+	if req.DropOrderPriority > 0 {
+		medication.DropOrderPriority = req.DropOrderPriority
+	}
+	if req.CanExtraDose != nil {
+		medication.CanExtraDose = *req.CanExtraDose
+	}
+	if req.ExtraDoseTrigger != "" {
+		medication.ExtraDoseTrigger = req.ExtraDoseTrigger
+	}
+	if req.SpecialInstructions != nil {
+		medication.SetSpecialInstructions(req.SpecialInstructions)
+	}
+	if req.TaperRule != nil {
+		medication.SetTaperRule(req.TaperRule)
 	}
 
 	if err := s.medicationRepo.Update(medication); err != nil {

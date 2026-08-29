@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -47,7 +48,8 @@ func main() {
 	if cfg.EncryptionKey == "" {
 		logger.Warn("警告: ENCRYPTION_KEY 未设置，敏感数据将不加密存储")
 	} else if len(cfg.EncryptionKey) != 32 {
-		logger.Fatal("错误: ENCRYPTION_KEY 必须为32个字符")
+		logger.Warn("警告: ENCRYPTION_KEY 长度不是32个字符，敏感数据将不加密存储")
+		cfg.EncryptionKey = ""
 	}
 	if cfg.DBDriver == "mysql" {
 		if cfg.DBHost == "" {
@@ -157,6 +159,8 @@ func main() {
 	r := gin.New()
 	r.Use(middleware.Logger()) // 统一日志中间件
 	r.Use(gin.Recovery())
+	r.Use(middleware.RequestID()) // 请求ID追踪
+	r.Use(middleware.ResponseTime()) // 响应时间日志
 
 	// 全局限流中间件
 	r.Use(middleware.RateLimitMiddleware(rateLimiter))
@@ -303,7 +307,14 @@ func main() {
 	// 启动服务器
 	go func() {
 		logger.Info("服务器启动", zap.String("port", cfg.ServerPort))
-		if err := r.Run(":" + cfg.ServerPort); err != nil {
+		srv := &http.Server{
+			Addr:         ":" + cfg.ServerPort,
+			Handler:      r,
+			ReadTimeout:  30 * time.Second,
+			WriteTimeout: 60 * time.Second,
+			IdleTimeout:  120 * time.Second,
+		}
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			logger.Fatal("服务器启动失败", zap.Error(err))
 		}
 	}()

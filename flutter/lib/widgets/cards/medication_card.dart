@@ -171,6 +171,8 @@ class _MedicationItem extends StatelessWidget {
         return Icons.hearing;
       case MedicationUsageType.topical:
         return Icons.handyman;
+      case MedicationUsageType.eyeDrops:
+        return Icons.remove_red_eye;
     }
   }
 

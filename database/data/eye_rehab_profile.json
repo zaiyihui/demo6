@@ -1,0 +1,448 @@
+{
+  "profile": {
+    "archive_create_date": "2026-08-29",
+    "surgery_date": "2026-08-28",
+    "surgery_hospital": "运城眼科医院",
+    "surgery_method": "全飞秒SMILE",
+    "surgery_type_key": "smile_eye",
+    "surgery_purpose": "矫正屈光不正（近视/散光），摘掉眼镜",
+    "anesthesia": "表面麻醉（滴麻药）",
+    "postoperative_day_on_create": 1,
+    "current_status": "术后第1天，恢复初期",
+    "emergency_phone": "0359-2222326",
+    "coordinated_surgeries": [
+      {
+        "name": "右耳手术",
+        "surgery_date": "2026-06-12",
+        "current_stage": "术后2.5个月，恢复良好",
+        "common_contraindications": [
+          "不能进水",
+          "不能憋气",
+          "不能用力擤鼻涕",
+          "不能提重物"
+        ],
+        "medication_conflict": "内舒拿喷鼻继续，与眼药水无冲突",
+        "life_rhythm": "洗澡戴耳塞+防水眼罩，洗脸只用湿毛巾擦脸，洗头尽量别人帮忙。两个部位都怕感染，手部卫生是第一防线。"
+      }
+    ]
+  },
+  "medications": [
+    {
+      "key": "levofloxacin",
+      "name": "左氧氟沙星滴眼液",
+      "brand": "康小清",
+      "dosage": "1-2滴/眼",
+      "usage_type": "eyeDrops",
+      "package_type": "single_use_vial",
+      "package_note": "单支一次性包装，不含防腐剂。每次开一支新的，滴完双眼即丢弃，不隔夜",
+      "preservative_free": true,
+      "single_use": true,
+      "category": "antibiotic",
+      "action": "抗生素，预防感染",
+      "eyes": "both",
+      "frequency_text": "每日4次",
+      "times_per_day": 4,
+      "reminder_times": ["08:00", "12:30", "17:00", "21:30"],
+      "interval_minutes_between_drugs": 5,
+      "duration_days": 7,
+      "taper_rule": null,
+      "start_date": "2026-08-28",
+      "end_date": "2026-09-03",
+      "treatment_phase": "postoperative",
+      "special_instructions": [
+        "每次新开一支，滴完双眼即丢弃",
+        "剩余药液不可保存至下次使用",
+        "瓶口不可接触眼睛及任何物体"
+      ],
+      "drop_order_priority": 1
+    },
+    {
+      "key": "fluorometholone",
+      "name": "氟米龙滴眼液",
+      "brand": "氟美童 0.1%",
+      "dosage": "1滴/眼",
+      "usage_type": "eyeDrops",
+      "package_type": "bottle_suspension",
+      "package_note": "瓶装混悬液，每次用前必须充分摇匀成乳白色",
+      "preservative_free": false,
+      "single_use": false,
+      "category": "steroid",
+      "action": "激素，抗炎，防止角膜回退",
+      "eyes": "both",
+      "frequency_text": "按阶梯减量（4→3→2→1→停）",
+      "times_per_day": 4,
+      "reminder_times": ["08:05", "12:35", "17:05", "21:35"],
+      "interval_minutes_between_drugs": 5,
+      "duration_days": 22,
+      "taper_rule": {
+        "enabled": true,
+        "type": "step_down",
+        "steps": [
+          {
+            "step": 1,
+            "day_start": 1,
+            "day_end": 7,
+            "date_start": "2026-08-28",
+            "date_end": "2026-09-03",
+            "times_per_day": 4,
+            "times": ["08:05", "12:35", "17:05", "21:35"],
+            "label": "第1–7天"
+          },
+          {
+            "step": 2,
+            "day_start": 8,
+            "day_end": 12,
+            "date_start": "2026-09-04",
+            "date_end": "2026-09-08",
+            "times_per_day": 3,
+            "times": ["08:05", "14:05", "21:35"],
+            "label": "第8–12天"
+          },
+          {
+            "step": 3,
+            "day_start": 13,
+            "day_end": 17,
+            "date_start": "2026-09-09",
+            "date_end": "2026-09-13",
+            "times_per_day": 2,
+            "times": ["08:05", "21:35"],
+            "label": "第13–17天"
+          },
+          {
+            "step": 4,
+            "day_start": 18,
+            "day_end": 22,
+            "date_start": "2026-09-14",
+            "date_end": "2026-09-18",
+            "times_per_day": 1,
+            "times": ["08:05"],
+            "label": "第18–22天"
+          },
+          {
+            "step": 5,
+            "day_start": 23,
+            "day_end": 999,
+            "date_start": "2026-09-19",
+            "date_end": "",
+            "times_per_day": 0,
+            "times": [],
+            "label": "第23天起，停药"
+          }
+        ],
+        "critical_reminders": [
+          "每次用前必须充分摇匀成乳白色",
+          "严禁擅自停药，必须按阶梯逐步减量",
+          "减量节奏严格按照天数执行"
+        ]
+      },
+      "start_date": "2026-08-28",
+      "end_date": "2026-09-18",
+      "treatment_phase": "postoperative",
+      "special_instructions": [
+        "使用前必须充分摇匀（混悬液）",
+        "不可突然停药，必须逐步减量",
+        "如减量过程中出现视力回退，立即联系医生"
+      ],
+      "drop_order_priority": 2
+    },
+    {
+      "key": "sodium_hyaluronate",
+      "name": "玻璃酸钠滴眼液",
+      "brand": "海露",
+      "dosage": "1滴/眼",
+      "usage_type": "eyeDrops",
+      "package_type": "bottle_pump",
+      "package_note": "瓶装，不含防腐剂",
+      "preservative_free": true,
+      "single_use": false,
+      "category": "artificial_tears",
+      "action": "人工泪液，缓解干眼",
+      "eyes": "both",
+      "frequency_text": "每日4次；干涩时可额外加滴",
+      "times_per_day": 4,
+      "reminder_times": ["08:10", "12:40", "17:10", "21:40"],
+      "interval_minutes_between_drugs": 5,
+      "duration_days": 90,
+      "taper_rule": null,
+      "start_date": "2026-08-28",
+      "end_date": "2026-11-26",
+      "treatment_phase": "postoperative",
+      "can_extra_dose": true,
+      "extra_dose_trigger": "感到干涩、异物感时",
+      "special_instructions": [
+        "每日至少4次，干涩时可随时加滴",
+        "不含防腐剂，开盖后按说明期限使用"
+      ],
+      "drop_order_priority": 3
+    },
+    {
+      "key": "deproteinized_calf_blood",
+      "name": "小牛血去蛋白提取物滴眼液",
+      "brand": "速高捷",
+      "dosage": "1-2滴/眼",
+      "usage_type": "eyeDrops",
+      "package_type": "single_use_vial",
+      "package_note": "单支一次性包装",
+      "preservative_free": true,
+      "single_use": true,
+      "category": "cornea_repair",
+      "action": "促进角膜上皮修复",
+      "eyes": "both",
+      "frequency_text": "每日4次",
+      "times_per_day": 4,
+      "reminder_times": ["08:15", "12:45", "17:15", "21:45"],
+      "interval_minutes_between_drugs": 5,
+      "duration_days": 14,
+      "taper_rule": null,
+      "start_date": "2026-08-28",
+      "end_date": "2026-09-10",
+      "treatment_phase": "postoperative",
+      "end_condition": "用完即停",
+      "special_instructions": [
+        "每次新开一支，滴完双眼即丢弃",
+        "剩余药液不可保存至下次使用",
+        "与左氧氟沙星同为单支包装，注意区分"
+      ],
+      "drop_order_priority": 4
+    }
+  ],
+  "medication_general_rules": {
+    "interval_minutes_between_drugs": 5,
+    "wash_hands_before": true,
+    "bottle_no_touch_eye": true,
+    "close_eyes_1min_after": true,
+    "single_use_vial_discard_after_use": true,
+    "drop_order": ["levofloxacin", "fluorometholone", "sodium_hyaluronate", "deproteinized_calf_blood"]
+  },
+  "recheck_schedule": [
+    {
+      "node": "术后1周",
+      "scheduled_date": "2026-09-04",
+      "remind_before_days": 2,
+      "reminder_date": "2026-09-02",
+      "days_after_surgery": 7,
+      "notes": "首次复查，看角膜恢复情况，扫码复诊卡预约",
+      "completed": false,
+      "priority": "high"
+    },
+    {
+      "node": "术后1月",
+      "scheduled_date": "2026-09-28",
+      "remind_before_days": 3,
+      "reminder_date": "2026-09-25",
+      "days_after_surgery": 31,
+      "notes": "评估视力稳定度",
+      "completed": false,
+      "priority": "high"
+    },
+    {
+      "node": "术后3月",
+      "scheduled_date": "2026-11-28",
+      "remind_before_days": 5,
+      "reminder_date": "2026-11-23",
+      "days_after_surgery": 92,
+      "notes": "中期评估",
+      "completed": false,
+      "priority": "medium"
+    },
+    {
+      "node": "术后半年",
+      "scheduled_date": "2027-02-28",
+      "remind_before_days": 7,
+      "reminder_date": "2027-02-21",
+      "days_after_surgery": 184,
+      "notes": "长期稳定性",
+      "completed": false,
+      "priority": "medium"
+    },
+    {
+      "node": "术后1年",
+      "scheduled_date": "2027-08-28",
+      "remind_before_days": 7,
+      "reminder_date": "2027-08-21",
+      "days_after_surgery": 365,
+      "notes": "年度复查",
+      "completed": false,
+      "priority": "low"
+    }
+  ],
+  "symptom_template": {
+    "normal_symptoms_day1": [
+      {
+        "name": "眼球红血丝/血雾",
+        "body_part": "eye",
+        "body_part_detail": "结膜",
+        "severity": "mild",
+        "analysis": "结膜下出血，手术负压吸引或紧张用力导致小血管破裂，良性，会自行吸收",
+        "handling": "不用特殊处理，1-2周消退",
+        "expected_duration_days": 14,
+        "is_normal": true
+      },
+      {
+        "name": "眼角粘性分泌物",
+        "body_part": "eye",
+        "body_part_detail": "眼角",
+        "severity": "mild",
+        "analysis": "术后正常炎性渗出与泪液、药水混合",
+        "handling": "用无菌棉签从内向外轻轻沾掉，不碰角膜",
+        "expected_duration_days": 7,
+        "is_normal": true
+      },
+      {
+        "name": "视力雾感、波动",
+        "body_part": "eye",
+        "body_part_detail": "视力",
+        "severity": "mild",
+        "analysis": "角膜水肿、泪膜不稳定，正常",
+        "handling": "多闭眼休息，按时滴药，会逐渐清晰",
+        "expected_duration_days": 30,
+        "is_normal": true
+      },
+      {
+        "name": "轻微干涩、异物感",
+        "body_part": "eye",
+        "body_part_detail": "角膜",
+        "severity": "mild",
+        "analysis": "角膜伤口未愈合，泪膜不稳定",
+        "handling": "海露可加滴，避免揉眼",
+        "expected_duration_days": 90,
+        "is_normal": true
+      }
+    ],
+    "emergency_warnings": [
+      {
+        "symptom": "剧烈眼痛",
+        "level": "critical",
+        "message": "剧烈眼痛是异常信号",
+        "action": "立即联系医院 0359-2222326",
+        "trigger_auto_call": true
+      },
+      {
+        "symptom": "视力突然明显下降",
+        "level": "critical",
+        "message": "视力如蒙黑布，突然明显下降",
+        "action": "立即联系医院 0359-2222326",
+        "trigger_auto_call": true
+      },
+      {
+        "symptom": "大量黄绿色脓性分泌物",
+        "level": "critical",
+        "message": "可能存在严重感染",
+        "action": "立即联系医院 0359-2222326",
+        "trigger_auto_call": true
+      },
+      {
+        "symptom": "严重畏光、睁不开眼",
+        "level": "critical",
+        "message": "可能提示角膜问题",
+        "action": "立即联系医院 0359-2222326",
+        "trigger_auto_call": true
+      },
+      {
+        "symptom": "眼球红得发紫并伴头痛",
+        "level": "critical",
+        "message": "可能存在眼压异常",
+        "action": "立即联系医院 0359-2222326",
+        "trigger_auto_call": true
+      }
+    ]
+  },
+  "daily_life": {
+    "absolute_forbidden": [
+      {
+        "item": "揉眼睛",
+        "reason": "可能导致角膜瓣移位",
+        "category": "eye_protection"
+      },
+      {
+        "item": "眼睛进水",
+        "reason": "洗脸用湿毛巾擦，洗头去理发店仰洗",
+        "category": "eye_protection"
+      },
+      {
+        "item": "用手或不洁物品擦眼",
+        "reason": "防止感染",
+        "category": "eye_protection"
+      },
+      {
+        "item": "用力憋气、提重物、剧烈运动",
+        "reason": "增加眼部压力，影响伤口愈合",
+        "category": "activity"
+      },
+      {
+        "item": "吃辛辣刺激、饮酒吸烟",
+        "reason": "刺激血管，影响恢复",
+        "category": "diet"
+      }
+    ],
+    "recommended": [
+      {
+        "item": "多闭眼休息，少看手机屏幕",
+        "detail": "看30分钟休息5分钟",
+        "category": "rest"
+      },
+      {
+        "item": "出门戴太阳镜",
+        "detail": "防紫外线、防风沙",
+        "category": "eye_protection"
+      },
+      {
+        "item": "睡觉枕头稍垫高",
+        "detail": "减轻眼部充血",
+        "category": "rest"
+      },
+      {
+        "item": "枕巾勤换，保持清洁",
+        "detail": "",
+        "category": "hygiene"
+      },
+      {
+        "item": "饮食多摄入维生素A、C、叶黄素",
+        "detail": "胡萝卜、南瓜、菠菜、蓝莓等",
+        "category": "diet"
+      }
+    ],
+    "special_notes": [
+      "术后1个月内不要戴普通框架平光镜，怕压迫眼部；可戴平光太阳镜",
+      "防蓝光平光镜等1个月复查没问题后再考虑"
+    ]
+  },
+  "recovery_phases": [
+    {
+      "phase_name": "急性恢复初期",
+      "day_start": 1,
+      "day_end": 7,
+      "date_start": "2026-08-28",
+      "date_end": "2026-09-03",
+      "key_focus": "预防感染、角膜上皮修复、严格4种眼药水规律使用",
+      "milestone": "复查1周（9月4日）"
+    },
+    {
+      "phase_name": "激素减量期",
+      "day_start": 8,
+      "day_end": 22,
+      "date_start": "2026-09-04",
+      "date_end": "2026-09-18",
+      "key_focus": "氟米龙严格阶梯减量（4→3→2→1），不擅自停药",
+      "milestone": "激素疗程结束"
+    },
+    {
+      "phase_name": "视力稳定期",
+      "day_start": 23,
+      "day_end": 90,
+      "date_start": "2026-09-19",
+      "date_end": "2026-11-26",
+      "key_focus": "视力逐步稳定，人工泪液坚持使用，复查术后1月/3月",
+      "milestone": "复查1月（9月28日）、3月（11月28日）"
+    },
+    {
+      "phase_name": "长期观察期",
+      "day_start": 91,
+      "day_end": 365,
+      "date_start": "2026-11-27",
+      "date_end": "2027-08-28",
+      "key_focus": "长期稳定性观察，复查半年/1年",
+      "milestone": "复查半年（2027-2-28）、1年（2027-8-28）"
+    }
+  ]
+}

@@ -307,6 +307,22 @@ class SymptomRecord {
 /// 常用症状列表
 class CommonSymptoms {
   static const List<String> symptoms = [
+    // ---------- 眼部（SMILE 术后专用） ----------
+    '眼球红血丝',
+    '结膜下血雾',
+    '眼角粘性分泌物',
+    '视力雾感波动',
+    '视力模糊',
+    '视力突然下降',
+    '干涩异物感',
+    '眼痒',
+    '畏光',
+    '眼痛',
+    '剧烈眼痛',
+    '眼球红紫伴头痛',
+    '黄绿色脓性分泌物',
+    '流泪增多',
+    // ---------- 通用 ----------
     '疼痛',
     '发热',
     '头痛',
@@ -331,7 +347,6 @@ class CommonSymptoms {
     '咳嗽',
     '咽痛',
     '耳鸣',
-    '视力模糊',
   ];
 
   static const Map<String, String> bodyParts = {
@@ -345,5 +360,12 @@ class CommonSymptoms {
     'leg_left': '左下肢',
     'leg_right': '右下肢',
     'whole_body': '全身',
+    // ---------- 眼部细分 ----------
+    'eye_both': '双眼',
+    'eye_left': '左眼',
+    'eye_right': '右眼',
+    'eye_conjunctiva': '眼结膜（白眼球）',
+    'eye_cornea': '眼角膜（黑眼球）',
+    'eye_corner': '眼角',
   };
 }
